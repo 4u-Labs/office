@@ -1,9 +1,10 @@
-database/
-uploads/
-output/
-temp/
-.env
-*.db
-*.sqlite
+.DS_Store
 *.log
+scratch/
+.env
+data/*.db
 *.bak
+*.old
+*.orig
+*.swp
+Imagem colada.png

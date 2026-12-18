@@ -8,12 +8,23 @@ $assetVersion = time();
 
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Excel Clone Pro</title>
+    <title>ExcelClone - Planilhas Online</title>
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Segoe+UI:wght@400;500;600&display=swap" rel="stylesheet">
+    <script src="../js/jszip.min.js?v=<?= $assetVersion ?>"></script>
+    <script src="js/xlsx.full.min.js?v=<?= $assetVersion ?>"></script>
+    <script src="js/google-auth.js?v=<?= $assetVersion ?>"></script>
+    <script src="../js/office-cloud.js?v=<?= $assetVersion ?>"></script>
+    <script src="js/excel-pro.js?v=<?= $assetVersion ?>"></script>
+    <script src="../js/office-local-ai-core.js?v=<?= $assetVersion ?>"></script>
+    <script src="js/excel-local-ai.js?v=<?= $assetVersion ?>"></script>
+    <script src="js/excel-ai.js?v=<?= $assetVersion ?>"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
-        * { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        * { font-family: 'Segoe UI', 'Inter', -apple-system, BlinkMacSystemFont, Tahoma, sans-serif; }
+        html[data-office-lang="pt"] [data-lang="en"] { display: none !important; }
+        html[data-office-lang="en"] [data-lang="pt"] { display: none !important; }
         
         :root {
             --bg-primary: #ffffff;
@@ -39,6 +50,11 @@ $assetVersion = time();
             --cell-range: #047857;
         }
         
+        html, body {
+            overflow-x: hidden;
+            max-width: 100%;
+        }
+
         body {
             background-color: var(--bg-secondary);
             color: var(--text-primary);
@@ -346,12 +362,14 @@ $assetVersion = time();
         .footer-a { transition: all 0.2s; text-decoration: none; color: inherit; }
         .footer-a:hover { color: #217346; opacity: 1; }
     </style>
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png?v=20261120-2">
+    <link rel="icon" type="image/x-icon" href="/favicon.ico?v=20261120-2">
 </head>
 <body class="overflow-hidden">
     <!-- Top Bar -->
     <div class="bg-[#107c41] text-white px-4 py-2 flex items-center gap-4 no-print border-b border-green-800">
-        <a href="../index.php" title="Voltar ao FreeOffice" class="px-2.5 py-1 bg-[#0e6032] hover:bg-black/30 text-white font-bold rounded flex items-center gap-1.5 text-xs transition-colors shadow-sm">
-            <span>←</span> <span>FreeOffice</span>
+        <a href="../index.php" title="Voltar ao OfficeClone®" class="px-2.5 py-1 bg-[#0e6032] hover:bg-black/30 text-white font-bold rounded flex items-center gap-1.5 text-xs transition-colors shadow-sm">
+            <span>←</span> <span data-i18n="back_office">OfficeClone®</span>
         </a>
         <div class="h-4 w-px bg-white/30 mx-1"></div>
         <div class="flex items-center gap-2">
@@ -359,17 +377,43 @@ $assetVersion = time();
                 <path d="M21.17 3H7.83A1.83 1.83 0 006 4.83v14.34A1.83 1.83 0 007.83 21h13.34A1.83 1.83 0 0023 19.17V4.83A1.83 1.83 0 0021.17 3zM12 17.5H8v-2h4v2zm0-3H8v-2h4v2zm0-3H8v-2h4v2zm5 6h-4v-2h4v2zm0-3h-4v-2h4v2zm0-3h-4v-2h4v2z"/>
                 <path d="M1 4.5l5-1.5v18l-5-1.5z" opacity="0.8"/>
             </svg>
-            <span class="font-semibold">Excel Clone Pro</span>
+            <span class="font-semibold">ExcelClone</span>
         </div>
         <input type="text" id="fileName" value="Pasta1" class="bg-transparent border-b border-white/50 px-2 py-1 text-sm focus:outline-none focus:border-white">
         <div class="flex-1"></div>
         <div class="flex items-center gap-2 text-sm">
-            <button onclick="showFindReplace()" class="hover:bg-white/20 px-3 py-1 rounded" title="Buscar (Ctrl+F)">🔍 Buscar</button>
-            <button onclick="showChartModal()" class="hover:bg-white/20 px-3 py-1 rounded">📊 Gráfico</button>
-            <button onclick="importCSV()" class="hover:bg-white/20 px-3 py-1 rounded">📁 Importar</button>
-            <button onclick="exportCSV()" class="hover:bg-white/20 px-3 py-1 rounded">💾 Exportar</button>
-            <button onclick="window.print()" class="hover:bg-white/20 px-3 py-1 rounded">🖨️ Imprimir</button>
-            <button onclick="toggleDarkMode()" class="hover:bg-white/20 px-3 py-1 rounded" id="darkModeBtn">🌙 Modo Escuro</button>
+            <button onclick="ExcelAi.openGenerateSheetModal()" class="bg-emerald-800/90 hover:bg-emerald-700 px-2.5 py-1 rounded text-white font-bold flex items-center gap-1 border border-emerald-400/40 shadow-sm cursor-pointer" data-i18n="btn_ai_sheet" title="Criar Planilha Completa com Inteligência Artificial">
+                <span>🪄</span> <span data-i18n="btn_ai_sheet_txt">Planilha c/ IA</span>
+            </button>
+            <button onclick="ExcelAi.openAnalyzeModal()" class="bg-emerald-800/90 hover:bg-emerald-700 px-2.5 py-1 rounded text-white font-bold flex items-center gap-1 border border-emerald-400/40 shadow-sm cursor-pointer" data-i18n="btn_ai_analyze" title="Analisar Dados e Gerar Diagnóstico com IA">
+                <span>💡</span> <span data-i18n="btn_ai_analyze_txt">Analisar Dados</span>
+            </button>
+            <div class="h-4 w-px bg-white/30 mx-0.5"></div>
+            <button onclick="showFindReplace()" class="hover:bg-white/20 px-3 py-1 rounded" data-i18n="btn_find" data-i18n-title="tip_find" title="Buscar (Ctrl+F)">🔍 Buscar</button>
+            <button onclick="showChartModal()" class="hover:bg-white/20 px-3 py-1 rounded" data-i18n="btn_chart">📊 Gráfico</button>
+            <button onclick="importSpreadsheet()" class="hover:bg-white/20 px-2.5 py-1 rounded flex items-center gap-1 font-semibold cursor-pointer" data-i18n-title="tip_import" title="Abrir Planilha (.xlsx, .xls, .ods, .csv, .tsv, .xlsm, .numbers...)">📁 <span data-i18n="btn_import">Abrir Planilha</span></button>
+            <button onclick="ExcelPro.openCloudModal(window.ExcelProHost)" class="bg-sky-600/90 hover:bg-sky-500 px-2.5 py-1 rounded text-white font-bold flex items-center gap-1 border border-sky-300/40 shadow-sm cursor-pointer" data-i18n="btn_cloud" title="Salvar e Abrir no OfficeCloud">☁️ Nuvem</button>
+            <div class="inline-flex rounded bg-black/20 p-0.5 border border-white/20">
+                <button onclick="exportXLSX()" class="hover:bg-white/20 px-2 py-0.5 rounded text-xs font-bold flex items-center gap-1 cursor-pointer" data-i18n-title="tip_export_xlsx" title="Exportar planilha como Excel Oficial (.xlsx)">💾 <span data-i18n="btn_export">Salvar (.xlsx)</span></button>
+                <button onclick="exportCSV()" class="hover:bg-white/20 px-1.5 py-0.5 rounded text-xs opacity-75 hover:opacity-100 cursor-pointer" title="Exportar formato texto CSV (.csv)">.csv</button>
+            </div>
+            <button onclick="window.print()" class="hover:bg-white/20 px-3 py-1 rounded" data-i18n="btn_print">🖨️ Imprimir</button>
+            <button onclick="toggleDarkMode()" class="hover:bg-white/20 px-3 py-1 rounded" id="darkModeBtn" data-i18n="btn_dark_mode">🌙 Modo Escuro</button>
+            
+            <div class="h-4 w-px bg-white/30 mx-1"></div>
+            
+            <!-- Dual Language Toggle (PT / EN) -->
+            <div class="inline-flex rounded-md p-0.5 bg-black/25 border border-white/20 shadow-inner">
+                <button type="button" onclick="setExcelLanguage('pt')" id="langBtnPt" class="px-2 py-0.5 text-xs font-bold rounded transition-all bg-white text-green-900 shadow-sm cursor-pointer">
+                    🇧🇷 PT
+                </button>
+                <button type="button" onclick="setExcelLanguage('en')" id="langBtnEn" class="px-2 py-0.5 text-xs font-bold rounded transition-all text-white/90 hover:text-white hover:bg-white/10 cursor-pointer">
+                    🇺🇸 EN
+                </button>
+            </div>
+
+            <!-- Google Auth & 4U Credits -->
+            <div id="googleAuthContainer" class="flex items-center"></div>
         </div>
     </div>
 
@@ -377,15 +421,15 @@ $assetVersion = time();
     <div class="toolbar-section px-2 py-1 no-print">
         <div class="flex items-center gap-1 flex-wrap">
             <!-- Undo/Redo -->
-            <button onclick="undo()" class="toolbar-btn" title="Desfazer (Ctrl+Z)">↶</button>
-            <button onclick="redo()" class="toolbar-btn" title="Refazer (Ctrl+Y)">↷</button>
+            <button onclick="undo()" class="toolbar-btn" data-i18n-title="tip_undo" title="Desfazer (Ctrl+Z)">↶</button>
+            <button onclick="redo()" class="toolbar-btn" data-i18n-title="tip_redo" title="Refazer (Ctrl+Y)">↷</button>
             
             <div class="w-px h-6 bg-gray-300 mx-1"></div>
             
             <!-- Copy/Paste -->
-            <button onclick="copyCell()" class="toolbar-btn" title="Copiar (Ctrl+C)">📋</button>
-            <button onclick="cutCell()" class="toolbar-btn" title="Recortar (Ctrl+X)">✂️</button>
-            <button onclick="pasteCell()" class="toolbar-btn" title="Colar (Ctrl+V)">📄</button>
+            <button onclick="copyCell()" class="toolbar-btn" data-i18n-title="tip_copy" title="Copiar (Ctrl+C)">📋</button>
+            <button onclick="cutCell()" class="toolbar-btn" data-i18n-title="tip_cut" title="Recortar (Ctrl+X)">✂️</button>
+            <button onclick="pasteCell()" class="toolbar-btn" data-i18n-title="tip_paste" title="Colar (Ctrl+V)">📄</button>
             
             <div class="w-px h-6 bg-gray-300 mx-1"></div>
             
@@ -413,19 +457,19 @@ $assetVersion = time();
             <div class="w-px h-6 bg-gray-300 mx-1"></div>
             
             <!-- Format buttons -->
-            <button id="boldBtn" onclick="applyFormat('bold')" class="toolbar-btn font-bold" title="Negrito (Ctrl+B)">B</button>
-            <button id="italicBtn" onclick="applyFormat('italic')" class="toolbar-btn italic" title="Itálico (Ctrl+I)">I</button>
-            <button id="underlineBtn" onclick="applyFormat('underline')" class="toolbar-btn underline" title="Sublinhado (Ctrl+U)">U</button>
-            <button id="strikeBtn" onclick="applyFormat('strike')" class="toolbar-btn line-through" title="Tachado">S</button>
+            <button id="boldBtn" onclick="applyFormat('bold')" class="toolbar-btn font-bold" data-i18n-title="tip_bold" title="Negrito (Ctrl+B)">B</button>
+            <button id="italicBtn" onclick="applyFormat('italic')" class="toolbar-btn italic" data-i18n-title="tip_italic" title="Itálico (Ctrl+I)">I</button>
+            <button id="underlineBtn" onclick="applyFormat('underline')" class="toolbar-btn underline" data-i18n-title="tip_underline" title="Sublinhado (Ctrl+U)">U</button>
+            <button id="strikeBtn" onclick="applyFormat('strike')" class="toolbar-btn line-through" data-i18n-title="tip_strike" title="Tachado">S</button>
             
             <div class="w-px h-6 bg-gray-300 mx-1"></div>
             
             <!-- Colors -->
-            <label class="toolbar-btn flex items-center gap-1 cursor-pointer" title="Cor do texto">
+            <label class="toolbar-btn flex items-center gap-1 cursor-pointer" data-i18n-title="tip_text_color" title="Cor do texto">
                 <span class="text-sm">A</span>
                 <input type="color" id="textColor" value="#000000" onchange="applyFormat('color', this.value)">
             </label>
-            <label class="toolbar-btn flex items-center gap-1 cursor-pointer" title="Cor de fundo">
+            <label class="toolbar-btn flex items-center gap-1 cursor-pointer" data-i18n-title="tip_bg_color" title="Cor de fundo">
                 <span>🎨</span>
                 <input type="color" id="bgColor" value="#ffffff" onchange="applyFormat('backgroundColor', this.value)">
             </label>
@@ -433,60 +477,79 @@ $assetVersion = time();
             <div class="w-px h-6 bg-gray-300 mx-1"></div>
             
             <!-- Alignment -->
-            <button onclick="applyFormat('textAlign', 'left')" class="toolbar-btn" title="Esquerda">⬅</button>
-            <button onclick="applyFormat('textAlign', 'center')" class="toolbar-btn" title="Centro">⬌</button>
-            <button onclick="applyFormat('textAlign', 'right')" class="toolbar-btn" title="Direita">➡</button>
+            <button onclick="applyFormat('textAlign', 'left')" class="toolbar-btn" data-i18n-title="tip_align_left" title="Esquerda">⬅</button>
+            <button onclick="applyFormat('textAlign', 'center')" class="toolbar-btn" data-i18n-title="tip_align_center" title="Centro">⬌</button>
+            <button onclick="applyFormat('textAlign', 'right')" class="toolbar-btn" data-i18n-title="tip_align_right" title="Direita">➡</button>
             
             <div class="w-px h-6 bg-gray-300 mx-1"></div>
             
             <!-- Number formats -->
             <select id="numberFormat" onchange="applyFormat('numberFormat', this.value)" class="border rounded px-2 py-1 text-sm">
-                <option value="general">Geral</option>
-                <option value="number">Número</option>
-                <option value="currency">Moeda (R$)</option>
-                <option value="percent">Porcentagem</option>
-                <option value="date">Data</option>
+                <option value="general" data-i18n="opt_general">Geral</option>
+                <option value="number" data-i18n="opt_number">Número</option>
+                <option value="currency" data-i18n="opt_currency">Moeda (R$)</option>
+                <option value="percent" data-i18n="opt_percent">Porcentagem</option>
+                <option value="date" data-i18n="opt_date">Data</option>
             </select>
             
             <div class="w-px h-6 bg-gray-300 mx-1"></div>
             
             <!-- Additional features -->
-            <button onclick="showConditionalFormat()" class="toolbar-btn text-sm" title="Formatação Condicional">🎯 Cond.</button>
-            <button onclick="addComment()" class="toolbar-btn text-sm" title="Adicionar Comentário">💬</button>
-            <button onclick="toggleFreeze()" class="toolbar-btn text-sm" title="Congelar Painéis">❄️</button>
-            <button onclick="sortAsc()" class="toolbar-btn text-sm" title="Ordenar A-Z">↑AZ</button>
-            <button onclick="sortDesc()" class="toolbar-btn text-sm" title="Ordenar Z-A">↓ZA</button>
-            <button onclick="toggleFilter()" class="toolbar-btn text-sm" title="Filtrar">🔽</button>
+            <button onclick="showConditionalFormat()" class="toolbar-btn text-sm" data-i18n="btn_cond" data-i18n-title="tip_cond" title="Formatação Condicional">🎯 Cond.</button>
+            <button onclick="addComment()" class="toolbar-btn text-sm" data-i18n-title="tip_comment" title="Adicionar Comentário">💬</button>
+            <button onclick="toggleFreeze()" class="toolbar-btn text-sm" data-i18n-title="tip_freeze" title="Congelar Painéis">❄️</button>
+            <button onclick="sortAsc()" class="toolbar-btn text-sm" data-i18n-title="tip_sort_asc" title="Ordenar A-Z">↑AZ</button>
+            <button onclick="sortDesc()" class="toolbar-btn text-sm" data-i18n-title="tip_sort_desc" title="Ordenar Z-A">↓ZA</button>
+            <button onclick="toggleFilter()" class="toolbar-btn text-sm" data-i18n-title="tip_filter" title="Filtrar">🔽</button>
+            <button onclick="ExcelPro.openBordersMenu(window.ExcelProHost)" class="toolbar-btn text-sm" data-i18n-title="tip_borders" title="Bordas da Seleção">⊞</button>
+            <button onclick="ExcelPro.toggleMergeSelected(window.ExcelProHost)" class="toolbar-btn text-sm font-semibold" data-i18n="btn_merge" title="Mesclar e Centralizar">⇄ Mesclar</button>
+            <button onclick="ExcelPro.toggleWrapSelected(window.ExcelProHost)" class="toolbar-btn text-sm font-semibold" data-i18n="btn_wrap" title="Quebrar Texto Automaticamente">↩ Quebrar</button>
+            <button onclick="ExcelPro.openValidationModal(window.ExcelProHost)" class="toolbar-btn text-sm font-semibold" data-i18n="btn_validation" title="Validação de Dados / Lista Suspensa">☑ Lista</button>
+            <button onclick="ExcelPro.openPivotModal(window.ExcelProHost)" class="toolbar-btn text-sm font-semibold" data-i18n="btn_pivot" title="Gerar Tabela Dinâmica (Pivot Table)">🧮 Dinâmica</button>
+            <button onclick="ExcelPro.removeDuplicates(window.ExcelProHost)" class="toolbar-btn text-sm font-semibold" data-i18n="btn_dedup" title="Remover Linhas Duplicadas">🧹 Duplic.</button>
+            <button onclick="ExcelPro.openTextToColsModal(window.ExcelProHost)" class="toolbar-btn text-sm font-semibold" data-i18n="btn_splitcols" title="Texto para Colunas">↔ Colunas</button>
             
             <div class="w-px h-6 bg-gray-300 mx-1"></div>
             
             <!-- Functions -->
             <select id="quickFunctions" onchange="insertQuickFunction(this.value); this.value='';" class="border rounded px-2 py-1 text-sm">
-                <option value="">Funções...</option>
-                <option value="SUM">SOMA</option>
-                <option value="AVERAGE">MÉDIA</option>
-                <option value="COUNT">CONT.NÚM</option>
-                <option value="MAX">MÁXIMO</option>
-                <option value="MIN">MÍNIMO</option>
-                <option value="IF">SE</option>
-                <option value="VLOOKUP">PROCV</option>
-                <option value="CONCATENATE">CONCATENAR</option>
-                <option value="COUNTIF">CONT.SE</option>
-                <option value="SUMIF">SOMASE</option>
+                <option value="" data-i18n="opt_functions_prompt">Funções...</option>
+                <option value="SUM">SOMA / SUM</option>
+                <option value="AVERAGE">MÉDIA / AVERAGE</option>
+                <option value="COUNT">CONT.NÚM / COUNT</option>
+                <option value="MAX">MÁXIMO / MAX</option>
+                <option value="MIN">MÍNIMO / MIN</option>
+                <option value="IF">SE / IF</option>
+                <option value="IFERROR">SEERRO / IFERROR</option>
+                <option value="VLOOKUP">PROCV / VLOOKUP</option>
+                <option value="XLOOKUP">PROCX / XLOOKUP</option>
+                <option value="INDEX">ÍNDICE / INDEX</option>
+                <option value="MATCH">CORRESP / MATCH</option>
+                <option value="SUMIFS">SOMASES / SUMIFS</option>
+                <option value="COUNTIFS">CONT.SES / COUNTIFS</option>
+                <option value="PMT">PGTO / PMT</option>
+                <option value="TODAY">HOJE / TODAY</option>
+                <option value="DATEDIF">DATEDIF</option>
+                <option value="CONCATENATE">CONCATENAR / CONCAT</option>
+                <option value="COUNTIF">CONT.SE / COUNTIF</option>
+                <option value="SUMIF">SOMASE / SUMIF</option>
             </select>
             
             <div class="w-px h-6 bg-gray-300 mx-1"></div>
             
-            <button onclick="saveToLocalStorage()" class="toolbar-btn text-sm" title="Salvar no navegador">💾 Salvar</button>
-            <button onclick="loadFromLocalStorage()" class="toolbar-btn text-sm" title="Carregar do navegador">📂 Carregar</button>
+            <button onclick="saveToLocalStorage()" class="toolbar-btn text-sm" data-i18n="btn_save" data-i18n-title="tip_save" title="Salvar no navegador">💾 Salvar</button>
+            <button onclick="loadFromLocalStorage()" class="toolbar-btn text-sm" data-i18n="btn_load" data-i18n-title="tip_load" title="Carregar do navegador">📂 Carregar</button>
         </div>
     </div>
 
     <!-- Formula Bar -->
     <div class="toolbar-section px-2 py-1 flex items-center gap-2 no-print">
         <div id="cellReference" class="w-20 text-center border rounded px-2 py-1 text-sm font-medium">A1</div>
-        <div class="text-gray-400">fx</div>
-        <input type="text" id="formulaBar" class="flex-1 border rounded px-2 py-1 text-sm focus:outline-none focus:ring-1 focus:ring-[#217346]" placeholder="Digite um valor ou fórmula">
+        <div class="text-gray-400 font-bold">fx</div>
+        <input type="text" id="formulaBar" class="flex-1 border rounded px-2 py-1 text-sm focus:outline-none focus:ring-1 focus:ring-[#217346]" placeholder="Digite um valor ou fórmula" data-i18n-placeholder="formula_placeholder">
+        <button onclick="ExcelAi.openFormulaModal()" class="px-2.5 py-1 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-xs rounded shadow-sm flex items-center gap-1 transition-all cursor-pointer flex-shrink-0" title="Gerar ou Explicar Fórmula com Inteligência Artificial" data-i18n-title="tip_ai_formula">
+            <span>✨</span> <span data-i18n="btn_ai_formula">IA Fórmula</span>
+        </button>
     </div>
 
     <!-- Spreadsheet -->
@@ -499,42 +562,359 @@ $assetVersion = time();
 
     <!-- Sheet Tabs -->
     <div class="bg-gray-200 border-t border-gray-300 px-2 py-1 flex items-center gap-2 no-print" style="background: var(--bg-secondary);">
-        <button onclick="addSheet()" class="toolbar-btn text-lg" title="Adicionar planilha">+</button>
+        <button onclick="addSheet()" class="toolbar-btn text-lg" data-i18n-title="tip_add_sheet" title="Adicionar planilha">+</button>
         <div id="sheetTabs" class="flex items-end"></div>
         <div class="flex-1"></div>
-        <div id="statusBar" class="text-sm" style="color: var(--text-secondary);">Pronto</div>
+        <div id="statusBar" class="text-sm" style="color: var(--text-secondary);" data-i18n="status_ready">Pronto</div>
     </div>
 
     <!-- Context Menu -->
     <div id="contextMenu" class="context-menu hidden">
-        <div class="context-menu-item" onclick="cutCell()">✂️ Recortar</div>
-        <div class="context-menu-item" onclick="copyCell()">📋 Copiar</div>
-        <div class="context-menu-item" onclick="pasteCell()">📄 Colar</div>
+        <div class="context-menu-item" onclick="cutCell()" data-i18n="ctx_cut">✂️ Recortar</div>
+        <div class="context-menu-item" onclick="copyCell()" data-i18n="ctx_copy">📋 Copiar</div>
+        <div class="context-menu-item" onclick="pasteCell()" data-i18n="ctx_paste">📄 Colar</div>
         <div class="context-menu-divider"></div>
-        <div class="context-menu-item" onclick="insertRow()">➕ Inserir linha</div>
-        <div class="context-menu-item" onclick="insertColumn()">➕ Inserir coluna</div>
+        <div class="context-menu-item" onclick="insertRow()" data-i18n="ctx_insert_row">➕ Inserir linha</div>
+        <div class="context-menu-item" onclick="insertColumn()" data-i18n="ctx_insert_col">➕ Inserir coluna</div>
         <div class="context-menu-divider"></div>
-        <div class="context-menu-item" onclick="deleteRow()">🗑️ Excluir linha</div>
-        <div class="context-menu-item" onclick="deleteColumn()">🗑️ Excluir coluna</div>
+        <div class="context-menu-item" onclick="deleteRow()" data-i18n="ctx_delete_row">🗑️ Excluir linha</div>
+        <div class="context-menu-item" onclick="deleteColumn()" data-i18n="ctx_delete_col">🗑️ Excluir coluna</div>
         <div class="context-menu-divider"></div>
-        <div class="context-menu-item" onclick="hideRow()">👁️ Ocultar linha</div>
-        <div class="context-menu-item" onclick="hideColumn()">👁️ Ocultar coluna</div>
+        <div class="context-menu-item" onclick="hideRow()" data-i18n="ctx_hide_row">👁️ Ocultar linha</div>
+        <div class="context-menu-item" onclick="hideColumn()" data-i18n="ctx_hide_col">👁️ Ocultar coluna</div>
         <div class="context-menu-divider"></div>
-        <div class="context-menu-item" onclick="addComment()">💬 Adicionar comentário</div>
-        <div class="context-menu-item" onclick="clearCell()">🧹 Limpar conteúdo</div>
-        <div class="context-menu-item" onclick="clearFormat()">🎨 Limpar formatação</div>
+        <div class="context-menu-item" onclick="addComment()" data-i18n="ctx_add_comment">💬 Adicionar comentário</div>
+        <div class="context-menu-item" onclick="clearCell()" data-i18n="ctx_clear_content">🧹 Limpar conteúdo</div>
+        <div class="context-menu-item" onclick="clearFormat()" data-i18n="ctx_clear_format">🎨 Limpar formatação</div>
     </div>
 
     <!-- Comment Tooltip -->
     <div id="commentTooltip" class="comment-tooltip hidden"></div>
 
-    <!-- Hidden file input for CSV import -->
-    <input type="file" id="csvFileInput" accept=".csv" class="hidden" onchange="handleCSVImport(event)">
+    <!-- Hidden file inputs for Spreadsheets (.xlsx, .xls, .ods, .csv, .numbers, etc.) -->
+    <input type="file" id="spreadsheetFileInput" accept=".xlsx,.xls,.xlsm,.xlsb,.ods,.fods,.csv,.tsv,.tab,.txt,.xml,.numbers,.sxc,.dif" class="hidden" onchange="handleFileImport(event)">
+    <input type="file" id="csvFileInput" accept=".xlsx,.xls,.xlsm,.xlsb,.ods,.fods,.csv,.tsv,.tab,.txt,.xml,.numbers,.sxc,.dif" class="hidden" onchange="handleFileImport(event)">
 
     <script>
-        // Configuration
-        const ROWS = 100;
-        const COLS = 26;
+        // Internationalization / Bilingue (PT / EN)
+        const excelI18n = {
+            pt: {
+                app_title: "ExcelClone - Planilhas Online",
+                back_office: "OfficeClone®",
+                default_file_name: "Pasta1",
+                default_sheet_name: "Planilha1",
+                btn_find: "🔍 Buscar",
+                tip_find: "Buscar (Ctrl+F)",
+                btn_ai_sheet_txt: "Planilha c/ IA",
+                btn_ai_analyze_txt: "Analisar Dados",
+                btn_ai_formula: "IA Fórmula",
+                tip_ai_formula: "Gerar ou Explicar Fórmula com Inteligência Artificial",
+                btn_chart: "📊 Gráfico",
+                btn_import: "📁 Abrir Planilha",
+                tip_import: "Abrir Planilha (.xlsx, .xls, .ods, .csv, .tsv, .xlsm, .numbers...)",
+                btn_export: "💾 Exportar",
+                btn_print: "🖨️ Imprimir",
+                btn_dark_mode: "🌙 Modo Escuro",
+                btn_light_mode: "☀️ Modo Claro",
+                tip_undo: "Desfazer (Ctrl+Z)",
+                tip_redo: "Refazer (Ctrl+Y)",
+                tip_copy: "Copiar (Ctrl+C)",
+                tip_cut: "Recortar (Ctrl+X)",
+                tip_paste: "Colar (Ctrl+V)",
+                tip_bold: "Negrito (Ctrl+B)",
+                tip_italic: "Itálico (Ctrl+I)",
+                tip_underline: "Sublinhado (Ctrl+U)",
+                tip_strike: "Tachado",
+                tip_text_color: "Cor do texto",
+                tip_bg_color: "Cor de fundo",
+                tip_align_left: "Esquerda",
+                tip_align_center: "Centro",
+                tip_align_right: "Direita",
+                opt_general: "Geral",
+                opt_number: "Número",
+                opt_currency: "Moeda (R$)",
+                opt_percent: "Porcentagem",
+                opt_date: "Data",
+                btn_cond: "🎯 Cond.",
+                tip_cond: "Formatação Condicional",
+                tip_comment: "Adicionar Comentário",
+                tip_freeze: "Congelar Painéis",
+                tip_sort_asc: "Ordenar A-Z",
+                tip_sort_desc: "Ordenar Z-A",
+                tip_filter: "Filtrar",
+                opt_functions_prompt: "Funções...",
+                btn_save: "💾 Salvar",
+                tip_save: "Salvar no navegador",
+                btn_load: "📂 Carregar",
+                tip_load: "Carregar do navegador",
+                formula_placeholder: "Digite um valor ou fórmula",
+                tip_add_sheet: "Adicionar planilha",
+                status_ready: "Pronto",
+                ctx_cut: "✂️ Recortar",
+                ctx_copy: "📋 Copiar",
+                ctx_paste: "📄 Colar",
+                ctx_insert_row: "➕ Inserir linha",
+                ctx_insert_col: "➕ Inserir coluna",
+                ctx_delete_row: "🗑️ Excluir linha",
+                ctx_delete_col: "🗑️ Excluir coluna",
+                ctx_hide_row: "👁️ Ocultar linha",
+                ctx_hide_col: "👁️ Ocultar coluna",
+                ctx_add_comment: "💬 Adicionar comentário",
+                ctx_clear_content: "🧹 Limpar conteúdo",
+                ctx_clear_format: "🎨 Limpar formatação",
+                cf_title: "🎯 Formatação Condicional",
+                cf_range: "Intervalo:",
+                cf_condition: "Condição:",
+                cf_greater: "Maior que",
+                cf_less: "Menor que",
+                cf_equal: "Igual a",
+                cf_contains: "Contém",
+                cf_empty: "Está vazio",
+                cf_not_empty: "Não está vazio",
+                cf_value: "Valor:",
+                cf_bg_color: "Cor do fundo:",
+                cf_text_color: "Cor do texto:",
+                cf_cancel: "Cancelar",
+                cf_apply: "Aplicar",
+                cf_applied: "Formatação condicional aplicada",
+                fr_title: "🔍 Buscar e Substituir",
+                fr_find: "Buscar:",
+                fr_replace: "Substituir por:",
+                fr_match_case: "Diferenciar maiúsculas/minúsculas",
+                fr_next: "Próximo",
+                fr_replace_btn: "Substituir",
+                fr_replace_all: "Substituir Tudo",
+                fr_replaced_count: "substituições realizadas",
+                chart_title_modal: "📊 Criar Gráfico",
+                chart_data_range: "Intervalo de dados:",
+                chart_type: "Tipo de gráfico:",
+                chart_bar: "Barras",
+                chart_line: "Linhas",
+                chart_pie: "Pizza",
+                chart_doughnut: "Rosca",
+                chart_radar: "Radar",
+                chart_input_title: "Título:",
+                chart_default_title: "Meu Gráfico",
+                chart_download: "Baixar PNG",
+                prompt_sheet_name: "Nome da planilha:",
+                prompt_comment: "Comentário:",
+                status_filter_cleared: "Filtro limpo",
+                status_filter_applied: "Filtro aplicado",
+                status_copied: "Copiado para a área de transferência!",
+                status_cut: "Recortado!",
+                status_pasted: "Colado!",
+                status_saved: "Salvo no navegador!",
+                status_loaded: "Carregado do navegador!",
+                stat_avg: "Média",
+                stat_count: "Contagem",
+                stat_sum: "Soma",
+                btn_cloud: "☁️ Nuvem",
+                btn_merge: "⇄ Mesclar",
+                btn_wrap: "↩ Quebrar",
+                btn_validation: "☑ Lista",
+                btn_pivot: "🧮 Dinâmica",
+                btn_dedup: "🧹 Duplic.",
+                btn_splitcols: "↔ Colunas",
+                tip_borders: "Bordas da Seleção",
+                footer_rights: "© 2026 4U.IA.BR - Todos os direitos reservados"
+            },
+            en: {
+                app_title: "ExcelClone - Online Spreadsheets",
+                back_office: "OfficeClone®",
+                default_file_name: "Workbook1",
+                default_sheet_name: "Sheet1",
+                btn_find: "🔍 Find",
+                tip_find: "Find (Ctrl+F)",
+                btn_ai_sheet_txt: "AI Sheet",
+                btn_ai_analyze_txt: "Analyze Data",
+                btn_ai_formula: "AI Formula",
+                tip_ai_formula: "Generate or Explain Formula with Artificial Intelligence",
+                btn_chart: "📊 Chart",
+                btn_import: "📁 Open Sheet",
+                tip_import: "Open Spreadsheet (.xlsx, .xls, .ods, .csv, .tsv, .xlsm, .numbers...)",
+                btn_export: "💾 Export",
+                btn_print: "🖨️ Print",
+                btn_dark_mode: "🌙 Dark Mode",
+                btn_light_mode: "☀️ Light Mode",
+                tip_undo: "Undo (Ctrl+Z)",
+                tip_redo: "Redo (Ctrl+Y)",
+                tip_copy: "Copy (Ctrl+C)",
+                tip_cut: "Cut (Ctrl+X)",
+                tip_paste: "Paste (Ctrl+V)",
+                tip_bold: "Bold (Ctrl+B)",
+                tip_italic: "Italic (Ctrl+I)",
+                tip_underline: "Underline (Ctrl+U)",
+                tip_strike: "Strikethrough",
+                tip_text_color: "Text color",
+                tip_bg_color: "Fill color",
+                tip_align_left: "Left",
+                tip_align_center: "Center",
+                tip_align_right: "Right",
+                opt_general: "General",
+                opt_number: "Number",
+                opt_currency: "Currency ($)",
+                opt_percent: "Percentage",
+                opt_date: "Date",
+                btn_cond: "🎯 Cond.",
+                tip_cond: "Conditional Formatting",
+                tip_comment: "Add Comment",
+                tip_freeze: "Freeze Panes",
+                tip_sort_asc: "Sort A-Z",
+                tip_sort_desc: "Sort Z-A",
+                tip_filter: "Filter",
+                opt_functions_prompt: "Functions...",
+                btn_save: "💾 Save",
+                tip_save: "Save to browser",
+                btn_load: "📂 Load",
+                tip_load: "Load from browser",
+                formula_placeholder: "Enter a value or formula",
+                tip_add_sheet: "Add sheet",
+                status_ready: "Ready",
+                ctx_cut: "✂️ Cut",
+                ctx_copy: "📋 Copy",
+                ctx_paste: "📄 Paste",
+                ctx_insert_row: "➕ Insert row",
+                ctx_insert_col: "➕ Insert column",
+                ctx_delete_row: "🗑️ Delete row",
+                ctx_delete_col: "🗑️ Delete column",
+                ctx_hide_row: "👁️ Hide row",
+                ctx_hide_col: "👁️ Hide column",
+                ctx_add_comment: "💬 Add comment",
+                ctx_clear_content: "🧹 Clear content",
+                ctx_clear_format: "🎨 Clear formatting",
+                cf_title: "🎯 Conditional Formatting",
+                cf_range: "Range:",
+                cf_condition: "Condition:",
+                cf_greater: "Greater than",
+                cf_less: "Less than",
+                cf_equal: "Equal to",
+                cf_contains: "Contains",
+                cf_empty: "Is empty",
+                cf_not_empty: "Is not empty",
+                cf_value: "Value:",
+                cf_bg_color: "Background color:",
+                cf_text_color: "Text color:",
+                cf_cancel: "Cancel",
+                cf_apply: "Apply",
+                cf_applied: "Conditional formatting applied",
+                fr_title: "🔍 Find and Replace",
+                fr_find: "Find:",
+                fr_replace: "Replace with:",
+                fr_match_case: "Match case",
+                fr_next: "Next",
+                fr_replace_btn: "Replace",
+                fr_replace_all: "Replace All",
+                fr_replaced_count: "replacements made",
+                chart_title_modal: "📊 Create Chart",
+                chart_data_range: "Data range:",
+                chart_type: "Chart type:",
+                chart_bar: "Bar",
+                chart_line: "Line",
+                chart_pie: "Pie",
+                chart_doughnut: "Doughnut",
+                chart_radar: "Radar",
+                chart_input_title: "Title:",
+                chart_default_title: "My Chart",
+                chart_download: "Download PNG",
+                prompt_sheet_name: "Sheet name:",
+                prompt_comment: "Comment:",
+                status_filter_cleared: "Filter cleared",
+                status_filter_applied: "Filter applied",
+                status_copied: "Copied to clipboard!",
+                status_cut: "Cut!",
+                status_pasted: "Pasted!",
+                status_saved: "Saved to browser!",
+                status_loaded: "Loaded from browser!",
+                stat_avg: "Average",
+                stat_count: "Count",
+                stat_sum: "Sum",
+                btn_cloud: "☁️ Cloud",
+                btn_merge: "⇄ Merge",
+                btn_wrap: "↩ Wrap",
+                btn_validation: "☑ Validate",
+                btn_pivot: "🧮 Pivot",
+                btn_dedup: "🧹 Dedup",
+                btn_splitcols: "↔ Split",
+                tip_borders: "Cell Borders",
+                footer_rights: "© 2026 4U.IA.BR - All rights reserved"
+            }
+        };
+
+        let currentLang = 'pt';
+
+        function detectInitialLanguage() {
+            const saved = localStorage.getItem('office_lang');
+            if (saved === 'en' || saved === 'pt') return saved;
+            const nav = (navigator.language || navigator.userLanguage || '').toLowerCase();
+            return nav.startsWith('pt') ? 'pt' : 'en';
+        }
+
+        function setExcelLanguage(lang) {
+            currentLang = lang;
+            localStorage.setItem('office_lang', lang);
+            applyExcelTranslations(true);
+        }
+
+        function applyExcelTranslations(notify = false) {
+            const t = excelI18n[currentLang] || excelI18n.pt;
+            document.documentElement.setAttribute('data-office-lang', currentLang);
+            document.title = t.app_title;
+            
+            // Toggle buttons visual state
+            const btnPt = document.getElementById('langBtnPt');
+            const btnEn = document.getElementById('langBtnEn');
+            if (btnPt && btnEn) {
+                if (currentLang === 'pt') {
+                    btnPt.className = 'px-2 py-0.5 text-xs font-bold rounded transition-all bg-white text-green-900 shadow-sm cursor-pointer';
+                    btnEn.className = 'px-2 py-0.5 text-xs font-bold rounded transition-all text-white/90 hover:text-white hover:bg-white/10 cursor-pointer';
+                } else {
+                    btnPt.className = 'px-2 py-0.5 text-xs font-bold rounded transition-all text-white/90 hover:text-white hover:bg-white/10 cursor-pointer';
+                    btnEn.className = 'px-2 py-0.5 text-xs font-bold rounded transition-all bg-white text-green-900 shadow-sm cursor-pointer';
+                }
+            }
+
+            // Translate DOM elements with data-i18n
+            document.querySelectorAll('[data-i18n]').forEach(el => {
+                const key = el.getAttribute('data-i18n');
+                if (t[key]) {
+                    el.textContent = t[key];
+                }
+            });
+
+            // Translate attributes: title, placeholder
+            document.querySelectorAll('[data-i18n-title]').forEach(el => {
+                const key = el.getAttribute('data-i18n-title');
+                if (t[key]) {
+                    el.setAttribute('title', t[key]);
+                }
+            });
+
+            document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
+                const key = el.getAttribute('data-i18n-placeholder');
+                if (t[key]) {
+                    el.setAttribute('placeholder', t[key]);
+                }
+            });
+
+            // Dark mode button text
+            const dmBtn = document.getElementById('darkModeBtn');
+            if (dmBtn) {
+                dmBtn.textContent = darkMode ? t.btn_light_mode : t.btn_dark_mode;
+            }
+
+            // Refresh GoogleAuth UI so any labels adjust
+            if (window.GoogleAuth && typeof GoogleAuth.renderAuthUI === 'function') {
+                GoogleAuth.renderAuthUI();
+            }
+
+            if (notify) {
+                updateStatus(currentLang === 'en' ? '🇺🇸 Language set to English' : '🇧🇷 Idioma alterado para Português');
+            }
+        }
+
+        // Configuration (Expansível dinamicamente para arquivos grandes)
+        let ROWS = 100;
+        let COLS = 26;
         
         // State
         let sheets = [{
@@ -549,9 +929,37 @@ $assetVersion = time();
             frozenRow: 0,
             frozenCol: 0,
             conditionalFormats: [],
-            filters: {}
+            filters: {},
+            merges: [],
+            validations: {},
+            charts: []
         }];
         let currentSheet = 0;
+
+        window.ExcelProHost = {
+            getSheets: () => sheets,
+            setSheets: (s) => { sheets = s; },
+            getCurrentSheetIdx: () => currentSheet,
+            setCurrentSheetIdx: (i) => { currentSheet = i; },
+            getSelectedCell: () => selectedCell,
+            getSelectedRange: () => selectedRange,
+            saveUndo: () => saveUndo(),
+            renderSheetTabs: () => renderSheetTabs(),
+            createHeaders: () => createHeaders(),
+            createCells: () => createCells(),
+            loadSheetData: () => loadSheetData(),
+            updateDependentCells: () => updateDependentCells(),
+            updateStatus: (msg) => updateStatus(msg),
+            applyFormatToCell: (c, f) => applyFormatToCell(c, f),
+            saveToLocalStorage: () => saveToLocalStorage(),
+            parseNumericValue: (v) => parseNumericValue(v),
+            getColName: (c) => getColName(c),
+            getColIndex: (n) => getColIndex(n),
+            formatValue: (v, f) => formatValue(v, f),
+            closeModal: () => closeModal(),
+            getLang: () => currentLang,
+            extractChartData: (r) => extractChartData(r)
+        };
         let selectedCell = null;
         let selectedRange = { start: null, end: null };
         let clipboard = null;
@@ -572,11 +980,31 @@ $assetVersion = time();
         // Initialize spreadsheet
         function init() {
             loadFromLocalStorage(true);
+            currentLang = detectInitialLanguage();
+            applyExcelTranslations(false);
             createHeaders();
             createCells();
             renderSheetTabs();
             selectCell(document.querySelector('.cell'));
             setupEventListeners();
+            if (window.GoogleAuth && typeof GoogleAuth.init === 'function') {
+                GoogleAuth.init();
+            }
+            if (window.OfficeCloud && typeof OfficeCloud.autoLoadFromUrl === 'function') {
+                OfficeCloud.autoLoadFromUrl(async (doc) => {
+                    const parsed = typeof doc.payload === 'string' ? JSON.parse(doc.payload) : doc.payload;
+                    if (parsed && Array.isArray(parsed.sheets)) {
+                        const fn = document.getElementById('fileName');
+                        if (fn) fn.value = doc.title || parsed.fileName || 'Pasta1';
+                        sheets = parsed.sheets.map(s => normalizeSheetData(s)).filter(Boolean);
+                        currentSheet = 0;
+                        renderSheetTabs();
+                        createHeaders();
+                        createCells();
+                        updateDependentCells();
+                    }
+                });
+            }
         }
         
         function getColName(index) {
@@ -595,6 +1023,92 @@ $assetVersion = time();
             }
             return index - 1;
         }
+
+        function parseNumericValue(val) {
+            if (typeof val === 'number') return val;
+            if (val === null || val === undefined || val === '') return NaN;
+            if (typeof val !== 'string') val = String(val);
+            
+            val = val.trim();
+            if (val.startsWith('#')) return NaN;
+            
+            const isPercent = val.endsWith('%');
+            if (isPercent) val = val.slice(0, -1).trim();
+            
+            let isNegative = false;
+            if (val.startsWith('(') && val.endsWith(')')) {
+                isNegative = true;
+                val = val.slice(1, -1).trim();
+            } else if (val.includes('-')) {
+                isNegative = true;
+            }
+            
+            let clean = val.replace(/[^0-9.,]/g, '');
+            if (!clean) return NaN;
+            
+            if (clean.includes(',') && clean.includes('.')) {
+                if (clean.lastIndexOf(',') > clean.lastIndexOf('.')) {
+                    clean = clean.replace(/\./g, '').replace(',', '.');
+                } else {
+                    clean = clean.replace(/,/g, '');
+                }
+            } else if (clean.includes(',')) {
+                clean = clean.replace(',', '.');
+            } else if (clean.includes('.')) {
+                const parts = clean.split('.');
+                if (parts.length > 2) {
+                    clean = clean.replace(/\./g, '');
+                }
+            }
+            
+            let num = parseFloat(clean);
+            if (isNaN(num)) return NaN;
+            if (isNegative) num = -Math.abs(num);
+            if (isPercent) num = num / 100;
+            return num;
+        }
+        window.parseNumericValue = parseNumericValue;
+
+        function detectDataRange() {
+            const sheet = sheets[currentSheet];
+            if (!sheet || !sheet.data) return 'A1:B10';
+            
+            let minRow = Infinity, maxRow = -1;
+            let minCol = Infinity, maxCol = -1;
+            let headerMaxCol = -1;
+            
+            for (let c = 0; c < 26; c++) {
+                const id = `${getColName(c)}1`;
+                if (sheet.data[id] && sheet.data[id].value !== '') {
+                    headerMaxCol = c;
+                }
+            }
+
+            for (const [cellId, cellData] of Object.entries(sheet.data)) {
+                if (!cellData || (cellData.value === '' && cellData.display === '')) continue;
+                const match = cellId.match(/^([A-Z]+)(\d+)$/i);
+                if (!match) continue;
+                const colIdx = getColIndex(match[1].toUpperCase());
+                const rowIdx = parseInt(match[2], 10);
+                
+                if (headerMaxCol !== -1 && colIdx > headerMaxCol) continue;
+                
+                if (colIdx < minCol) minCol = colIdx;
+                if (colIdx > maxCol) maxCol = colIdx;
+                if (rowIdx < minRow) minRow = rowIdx;
+                if (rowIdx > maxRow) maxRow = rowIdx;
+            }
+            
+            if (minRow === Infinity) return 'A1:B10';
+            
+            const bottomVal = String(sheet.data[`A${maxRow}`]?.value || '').toUpperCase();
+            if (maxRow > minRow && (bottomVal.startsWith('TOTAL') || bottomVal.startsWith('SOMA') || bottomVal.startsWith('SALDO'))) {
+                maxRow = maxRow - 1;
+            }
+            
+            return `${getColName(minCol)}${minRow}:${getColName(maxCol)}${maxRow}`;
+        }
+        window.detectDataRange = detectDataRange;
         
         function createHeaders() {
             const headerRow = document.getElementById('headerRow');
@@ -637,6 +1151,11 @@ $assetVersion = time();
             }
             dataBody.innerHTML = html;
             loadSheetData();
+            if (window.ExcelPro) {
+                ExcelPro.applyMergesToDom(sheet);
+                ExcelPro.renderValidationWidgets(window.ExcelProHost);
+                ExcelPro.renderFloatingCharts(window.ExcelProHost);
+            }
         }
         
         function loadSheetData() {
@@ -679,12 +1198,15 @@ $assetVersion = time();
             cell.style.fontStyle = format.italic ? 'italic' : '';
             cell.style.textDecoration = format.underline ? 'underline' : (format.strike ? 'line-through' : '');
             cell.style.color = format.color || '';
-            if (format.backgroundColor) {
-                cell.style.backgroundColor = format.backgroundColor;
+            if (format.backgroundColor || format.bgColor) {
+                cell.style.backgroundColor = format.backgroundColor || format.bgColor;
             }
             cell.style.textAlign = format.textAlign || '';
             if (format.border) {
                 cell.style.border = '1px solid #000';
+            }
+            if (window.ExcelPro) {
+                ExcelPro.applyExtendedCellFormat(cell, format);
             }
         }
         
@@ -692,7 +1214,7 @@ $assetVersion = time();
             const sheet = sheets[currentSheet];
             if (!sheet.conditionalFormats) return;
             
-            const numValue = parseFloat(value);
+            const numValue = parseNumericValue(value);
             
             sheet.conditionalFormats.forEach(cf => {
                 const cellCol = cell.dataset.col;
@@ -731,6 +1253,34 @@ $assetVersion = time();
                     case 'notEmpty':
                         match = value && value !== '';
                         break;
+                    case 'dataBar': {
+                        if (!isNaN(numValue)) {
+                            const maxV = parseNumericValue(cf.value) || 100;
+                            const pct = Math.max(0, Math.min(100, (numValue / Math.max(1e-9, maxV)) * 100));
+                            cell.style.background = `linear-gradient(90deg, ${cf.bgColor || 'rgba(16,185,129,0.35)'} ${pct.toFixed(1)}%, transparent ${pct.toFixed(1)}%)`;
+                        }
+                        break;
+                    }
+                    case 'colorScale': {
+                        if (!isNaN(numValue)) {
+                            const maxV = parseNumericValue(cf.value) || 100;
+                            const tRatio = Math.max(0, Math.min(1, numValue / Math.max(1e-9, maxV)));
+                            const hue = Math.round(tRatio * 120);
+                            cell.style.backgroundColor = `hsla(${hue}, 80%, 75%, 0.65)`;
+                        }
+                        break;
+                    }
+                    case 'duplicates': {
+                        const txt = String(value ?? '').trim();
+                        if (txt !== '') {
+                            let seen = 0;
+                            for (const obj of Object.values(sheet.data || {})) {
+                                if (String(obj?.value ?? '').trim() === txt) seen++;
+                            }
+                            if (seen > 1) match = true;
+                        }
+                        break;
+                    }
                 }
                 
                 if (match) {
@@ -1099,18 +1649,67 @@ $assetVersion = time();
             
             const fillHandle = cell.querySelector('.fill-handle');
             
+            if (value !== '' && !value.startsWith('=') && window.ExcelPro) {
+                const vCheck = ExcelPro.validateCellInput(sheet, cellId, value);
+                if (vCheck !== true) {
+                    alert(vCheck);
+                    const old = sheet.data[cellId]?.display ?? sheet.data[cellId]?.value ?? '';
+                    cell.textContent = old;
+                    if (fillHandle) cell.appendChild(fillHandle);
+                    return;
+                }
+            }
+
             if (value === '') {
+                for (const [cid, cObj] of Object.entries(sheet.data)) {
+                    if (cObj && cObj.spillSource === cellId && cid !== cellId) {
+                        delete sheet.data[cid];
+                        const spCell = document.querySelector(`.cell[data-id="${cid}"]`);
+                        if (spCell) {
+                            const fh = spCell.querySelector('.fill-handle');
+                            spCell.textContent = '';
+                            if (fh) spCell.appendChild(fh);
+                        }
+                    }
+                }
                 delete sheet.data[cellId];
                 cell.textContent = '';
             } else if (value.startsWith('=')) {
                 const result = evaluateFormula(value, cellId);
-                sheet.data[cellId] = {
-                    formula: value,
-                    value: result,
-                    display: formatValue(result, sheet.formats[cellId]?.numberFormat)
-                };
-                cell.textContent = sheet.data[cellId].display;
+                if (window.ExcelPro && typeof ExcelPro.applyFormulaWithSpill === 'function') {
+                    ExcelPro.applyFormulaWithSpill(sheet, cellId, value, result, formatValue);
+                    cell.textContent = sheet.data[cellId]?.display ?? '';
+                    Object.entries(sheet.data).forEach(([cid, cObj]) => {
+                        if (cObj && cObj.spillSource === cellId) {
+                            const spCell = document.querySelector(`.cell[data-id="${cid}"]`);
+                            if (spCell) {
+                                const fh = spCell.querySelector('.fill-handle');
+                                spCell.textContent = cObj.display ?? '';
+                                if (fh) spCell.appendChild(fh);
+                            }
+                        }
+                    });
+                } else {
+                    const scalar = (result && result.isRange2D) ? (result.rows?.[0]?.[0] ?? '') : result;
+                    sheet.data[cellId] = {
+                        formula: value,
+                        value: scalar,
+                        display: formatValue(scalar, sheet.formats[cellId]?.numberFormat)
+                    };
+                    cell.textContent = sheet.data[cellId].display;
+                }
             } else {
+                for (const [cid, cObj] of Object.entries(sheet.data)) {
+                    if (cObj && cObj.spillSource === cellId && cid !== cellId) {
+                        delete sheet.data[cid];
+                        const spCell = document.querySelector(`.cell[data-id="${cid}"]`);
+                        if (spCell) {
+                            const fh = spCell.querySelector('.fill-handle');
+                            spCell.textContent = '';
+                            if (fh) spCell.appendChild(fh);
+                        }
+                    }
+                }
                 sheet.data[cellId] = {
                     value: value,
                     display: formatValue(value, sheet.formats[cellId]?.numberFormat)
@@ -1132,22 +1731,38 @@ $assetVersion = time();
         }
         
         function evaluateFormula(formula, currentCellId) {
+            if (window.ExcelPro) {
+                return ExcelPro.evaluateFormula(formula, {
+                    sheets,
+                    currentSheet,
+                    currentCellId
+                });
+            }
             try {
-                let expr = formula.substring(1).toUpperCase();
+                let expr = formula.substring(1).toUpperCase().trim();
                 const sheet = sheets[currentSheet];
                 
                 const functions = {
-                    'SUM': (args) => args.flat().reduce((a, b) => a + (parseFloat(b) || 0), 0),
-                    'AVERAGE': (args) => { const flat = args.flat().filter(v => !isNaN(parseFloat(v))); return flat.reduce((a, b) => a + parseFloat(b), 0) / flat.length; },
-                    'COUNT': (args) => args.flat().filter(v => !isNaN(parseFloat(v))).length,
+                    'SUM': (args) => args.flat().reduce((a, b) => a + (parseNumericValue(b) || 0), 0),
+                    'AVERAGE': (args) => {
+                        const flat = args.flat().map(parseNumericValue).filter(v => !isNaN(v));
+                        return flat.length ? flat.reduce((a, b) => a + b, 0) / flat.length : 0;
+                    },
+                    'COUNT': (args) => args.flat().map(parseNumericValue).filter(v => !isNaN(v)).length,
                     'COUNTA': (args) => args.flat().filter(v => v !== '' && v !== null && v !== undefined).length,
-                    'MAX': (args) => Math.max(...args.flat().map(v => parseFloat(v) || -Infinity)),
-                    'MIN': (args) => Math.min(...args.flat().map(v => parseFloat(v) || Infinity)),
-                    'ABS': (args) => Math.abs(parseFloat(args[0]) || 0),
-                    'SQRT': (args) => Math.sqrt(parseFloat(args[0]) || 0),
-                    'POWER': (args) => Math.pow(parseFloat(args[0]) || 0, parseFloat(args[1]) || 1),
+                    'MAX': (args) => {
+                        const flat = args.flat().map(parseNumericValue).filter(v => !isNaN(v));
+                        return flat.length ? Math.max(...flat) : 0;
+                    },
+                    'MIN': (args) => {
+                        const flat = args.flat().map(parseNumericValue).filter(v => !isNaN(v));
+                        return flat.length ? Math.min(...flat) : 0;
+                    },
+                    'ABS': (args) => Math.abs(parseNumericValue(args[0]) || 0),
+                    'SQRT': (args) => Math.sqrt(parseNumericValue(args[0]) || 0),
+                    'POWER': (args) => Math.pow(parseNumericValue(args[0]) || 0, parseNumericValue(args[1]) || 1),
                     'ROUND': (args) => {
-                        const num = parseFloat(args[0]) || 0;
+                        const num = parseNumericValue(args[0]) || 0;
                         const decimals = parseInt(args[1]) || 0;
                         return Math.round(num * Math.pow(10, decimals)) / Math.pow(10, decimals);
                     },
@@ -1171,8 +1786,9 @@ $assetVersion = time();
                         let sum = 0;
                         if (Array.isArray(range)) {
                             range.forEach((val, i) => {
+                                const sVal = Array.isArray(sumRange) ? sumRange[i] : sumRange;
                                 if (String(val).includes(String(criteria)) || val == criteria) {
-                                    sum += parseFloat(Array.isArray(sumRange) ? sumRange[i] : sumRange) || 0;
+                                    sum += parseNumericValue(sVal) || 0;
                                 }
                             });
                         }
@@ -1198,9 +1814,25 @@ $assetVersion = time();
                     }
                 };
                 
+                // Aliases em Português para compatibilidade total
+                functions['SOMA'] = functions['SUM'];
+                functions['MEDIA'] = functions['AVERAGE'];
+                functions['MÉDIA'] = functions['AVERAGE'];
+                functions['CONT.NUM'] = functions['COUNT'];
+                functions['CONT.NÚM'] = functions['COUNT'];
+                functions['MAXIMO'] = functions['MAX'];
+                functions['MÁXIMO'] = functions['MAX'];
+                functions['MINIMO'] = functions['MIN'];
+                functions['MÍNIMO'] = functions['MIN'];
+                functions['SE'] = functions['IF'];
+                functions['CONCATENAR'] = functions['CONCATENATE'];
+                functions['CONT.SE'] = functions['COUNTIF'];
+                functions['SOMASE'] = functions['SUMIF'];
+                functions['PROCV'] = functions['VLOOKUP'];
+                
                 // Parse function calls
-                const processFunctions = (expr) => {
-                    let result = expr;
+                const processFunctions = (expression) => {
+                    let result = expression;
                     let changed = true;
                     let iterations = 0;
                     
@@ -1209,7 +1841,8 @@ $assetVersion = time();
                         iterations++;
                         
                         for (const [funcName, funcImpl] of Object.entries(functions)) {
-                            const regex = new RegExp(`${funcName}\\(([^()]*?)\\)`, 'gi');
+                            const escaped = funcName.replace(/\./g, '\\.');
+                            const regex = new RegExp(`\\b${escaped}\\(([^()]*?)\\)`, 'gi');
                             result = result.replace(regex, (match, argsStr) => {
                                 changed = true;
                                 const args = parseArguments(argsStr);
@@ -1222,9 +1855,11 @@ $assetVersion = time();
                                     } else if (arg.startsWith('"') && arg.endsWith('"')) {
                                         return arg.slice(1, -1);
                                     }
-                                    return isNaN(parseFloat(arg)) ? arg : parseFloat(arg);
+                                    const pNum = parseNumericValue(arg);
+                                    return isNaN(pNum) ? arg : pNum;
                                 });
-                                return funcImpl(values);
+                                const res = funcImpl(values);
+                                return (typeof res === 'number' && res < 0) ? `(${res})` : res;
                             });
                         }
                     }
@@ -1236,14 +1871,26 @@ $assetVersion = time();
                 // Replace remaining cell references
                 expr = expr.replace(/\b([A-Z]+)(\d+)\b/gi, (match) => {
                     const value = getCellValue(match);
-                    return isNaN(parseFloat(value)) ? `"${value}"` : value;
+                    if (value === '#ERROR!') throw new Error('Ref error');
+                    if (value === '' || value === null || value === undefined) return 0;
+                    const num = parseNumericValue(value);
+                    if (!isNaN(num)) {
+                        return num < 0 ? `(${num})` : num;
+                    }
+                    return `"${value}"`;
                 });
                 
+                // Normalize signs and operators
+                expr = expr.replace(/--/g, '+')
+                           .replace(/\+\+/g, '+')
+                           .replace(/\+-/g, '-')
+                           .replace(/-\+/g, '-');
+
                 // Handle comparison operators
                 expr = expr.replace(/<>/g, '!==').replace(/(?<![<>!])=/g, '===');
                 
                 const result = Function('"use strict"; return (' + expr + ')')();
-                return result;
+                return typeof result === 'number' && !isFinite(result) ? '#DIV/0!' : result;
             } catch (e) {
                 console.error('Formula error:', e);
                 return '#ERROR!';
@@ -1281,7 +1928,9 @@ $assetVersion = time();
             const data = sheet.data[cellId.toUpperCase()];
             if (!data) return '';
             const val = data.value;
-            return isNaN(parseFloat(val)) ? val : parseFloat(val);
+            if (val === undefined || val === null || val === '') return '';
+            const num = parseNumericValue(val);
+            return isNaN(num) ? val : num;
         }
         
         function getRangeValues(range) {
@@ -1304,7 +1953,7 @@ $assetVersion = time();
             if (value === '' || value === null || value === undefined) return '';
             if (typeof value === 'string' && value.startsWith('#')) return value;
             
-            const num = parseFloat(value);
+            const num = parseNumericValue(value);
             if (isNaN(num)) return value;
             
             switch (format) {
@@ -1313,8 +1962,8 @@ $assetVersion = time();
                 case 'percent': return (num * 100).toLocaleString('pt-BR', { minimumFractionDigits: 2 }) + '%';
                 case 'date':
                     if (num > 0) {
-                        const date = new Date((num - 25569) * 86400 * 1000);
-                        return date.toLocaleDateString('pt-BR');
+                        const date = new Date(Date.UTC(1899, 11, 30) + Math.round(num * 86400000));
+                        return date.toLocaleDateString(currentLang === 'en' ? 'en-US' : 'pt-BR', { timeZone: 'UTC' });
                     }
                     return value;
                 default: return value;
@@ -1322,19 +1971,33 @@ $assetVersion = time();
         }
         
         function updateDependentCells() {
-            const sheet = sheets[currentSheet];
-            for (const [cellId, data] of Object.entries(sheet.data)) {
-                if (data.formula) {
-                    const cell = document.querySelector(`.cell[data-id="${cellId}"]`);
-                    if (cell) {
-                        const result = evaluateFormula(data.formula, cellId);
-                        data.value = result;
-                        data.display = formatValue(result, sheet.formats[cellId]?.numberFormat);
-                        const fillHandle = cell.querySelector('.fill-handle');
-                        cell.textContent = data.display;
-                        if (fillHandle) cell.appendChild(fillHandle);
+            // Recalculate across all sheets so cross-sheet references stay fresh
+            sheets.forEach((sh, sIdx) => {
+                for (const [cellId, data] of Object.entries(sh.data)) {
+                    if (data && data.formula) {
+                        const result = window.ExcelPro
+                            ? ExcelPro.evaluateFormula(data.formula, { sheets, currentSheet: sIdx, currentCellId: cellId })
+                            : evaluateFormula(data.formula, cellId);
+                        if (window.ExcelPro && typeof ExcelPro.applyFormulaWithSpill === 'function') {
+                            ExcelPro.applyFormulaWithSpill(sh, cellId, data.formula, result, formatValue);
+                        } else {
+                            data.value = (result && result.isRange2D) ? (result.rows?.[0]?.[0] ?? '') : result;
+                            data.display = formatValue(data.value, sh.formats[cellId]?.numberFormat);
+                        }
                     }
                 }
+            });
+            const sheet = sheets[currentSheet];
+            for (const [cellId, data] of Object.entries(sheet.data)) {
+                const cell = document.querySelector(`.cell[data-id="${cellId}"]`);
+                if (cell) {
+                    const fillHandle = cell.querySelector('.fill-handle');
+                    cell.textContent = data.display ?? '';
+                    if (fillHandle) cell.appendChild(fillHandle);
+                }
+            }
+            if (window.ExcelPro) {
+                ExcelPro.renderFloatingCharts(window.ExcelProHost);
             }
         }
         
@@ -1437,9 +2100,17 @@ $assetVersion = time();
                     
                     if (cell) {
                         if (Object.keys(item.data).length > 0) {
-                            sheet.data[newCellId] = JSON.parse(JSON.stringify(item.data));
+                            const cloned = JSON.parse(JSON.stringify(item.data));
+                            if (cloned.formula && typeof cloned.formula === 'string' && cloned.formula.startsWith('=') && clipboardMode !== 'cut') {
+                                const rShift = newRow - item.row;
+                                const cShift = newCol - item.col;
+                                cloned.formula = adjustFormulaReferences(cloned.formula, rShift, cShift);
+                                cloned.value = evaluateFormula(cloned.formula, newCellId);
+                                cloned.display = formatValue(cloned.value, item.format?.numberFormat);
+                            }
+                            sheet.data[newCellId] = cloned;
                             const fillHandle = cell.querySelector('.fill-handle');
-                            cell.textContent = item.data.display || item.data.value || '';
+                            cell.textContent = cloned.display || cloned.value || '';
                             if (fillHandle) cell.appendChild(fillHandle);
                         }
                         if (Object.keys(item.format).length > 0) {
@@ -1679,10 +2350,24 @@ $assetVersion = time();
         }
         
         // Sheet management
+        function getUniqueSheetName(requestedName, targetIndex = -1) {
+            let base = (requestedName || (currentLang === 'en' ? 'Sheet' : 'Planilha')).trim().substring(0, 25);
+            let name = base;
+            let counter = 2;
+            while (sheets.some((s, i) => i !== targetIndex && s.name.toLowerCase() === name.toLowerCase())) {
+                name = `${base} (${counter++})`.substring(0, 30);
+            }
+            return name;
+        }
+        window.getUniqueSheetName = getUniqueSheetName;
+
         function addSheet() {
             const newIndex = sheets.length;
+            const t = excelI18n[currentLang] || excelI18n.pt;
+            const baseName = currentLang === 'en' ? 'Sheet' : 'Planilha';
+            const uniqueName = getUniqueSheetName(`${baseName}${newIndex + 1}`);
             sheets.push({
-                name: `Planilha${newIndex + 1}`,
+                name: uniqueName,
                 data: {},
                 formats: {},
                 comments: {},
@@ -1704,14 +2389,17 @@ $assetVersion = time();
             renderSheetTabs();
             createHeaders();
             createCells();
+            updateDependentCells();
             selectCell(document.querySelector('.cell'));
         }
         
         function renameSheet(index) {
-            const newName = prompt('Nome da planilha:', sheets[index].name);
+            const t = excelI18n[currentLang] || excelI18n.pt;
+            const newName = prompt(t.prompt_sheet_name, sheets[index].name);
             if (newName?.trim()) {
-                sheets[index].name = newName.trim();
+                sheets[index].name = getUniqueSheetName(newName.trim(), index);
                 renderSheetTabs();
+                saveToLocalStorage();
             }
         }
         
@@ -1814,6 +2502,9 @@ $assetVersion = time();
         }
         
         function adjustFormulaReferences(formula, rowDelta, colDelta) {
+            if (window.ExcelPro) {
+                return ExcelPro.adjustFormulaReferences(formula, rowDelta, colDelta);
+            }
             return formula.replace(/([A-Z]+)(\d+)/gi, (match, col, row) => {
                 const newCol = getColName(getColIndex(col.toUpperCase()) + colDelta);
                 const newRow = parseInt(row) + rowDelta;
@@ -1836,8 +2527,9 @@ $assetVersion = time();
             const sheet = sheets[currentSheet];
             const cellId = selectedCell.dataset.id;
             
+            const t = excelI18n[currentLang] || excelI18n.pt;
             const currentComment = sheet.comments?.[cellId] || '';
-            const comment = prompt('Comentário:', currentComment);
+            const comment = prompt(t.prompt_comment, currentComment);
             
             if (comment !== null) {
                 if (!sheet.comments) sheet.comments = {};
@@ -1904,14 +2596,14 @@ $assetVersion = time();
                 rows.push({
                     row: r,
                     value: sheet.data[cellId]?.value ?? '',
-                    numValue: parseFloat(sheet.data[cellId]?.value) || 0
+                    numValue: parseNumericValue(sheet.data[cellId]?.value) || 0
                 });
             }
             
             // Sort
             rows.sort((a, b) => {
-                const aNum = !isNaN(parseFloat(a.value));
-                const bNum = !isNaN(parseFloat(b.value));
+                const aNum = !isNaN(parseNumericValue(a.value));
+                const bNum = !isNaN(parseNumericValue(b.value));
                 
                 if (aNum && bNum) {
                     return ascending ? a.numValue - b.numValue : b.numValue - a.numValue;
@@ -2023,11 +2715,13 @@ $assetVersion = time();
             sheet.hiddenRows = new Set();
             createCells();
             document.querySelectorAll('.filter-dropdown').forEach(d => d.remove());
-            updateStatus('Filtro limpo');
+            const t = excelI18n[currentLang] || excelI18n.pt;
+            updateStatus(t.status_filter_cleared);
         }
         
         // Conditional formatting
         function showConditionalFormat() {
+            const t = excelI18n[currentLang] || excelI18n.pt;
             const range = selectedRange.start && selectedRange.end ? 
                 `${selectedRange.start.dataset.id}:${selectedRange.end.dataset.id}` : 
                 selectedCell?.dataset.id || 'A1:A10';
@@ -2035,41 +2729,44 @@ $assetVersion = time();
             const html = `
                 <div class="modal-overlay" onclick="closeModal()"></div>
                 <div class="modal">
-                    <h3 class="text-lg font-bold mb-4">Formatação Condicional</h3>
+                    <h3 class="text-lg font-bold mb-4">${t.cf_title}</h3>
                     <div class="space-y-3">
                         <div>
-                            <label class="block text-sm mb-1">Intervalo:</label>
+                            <label class="block text-sm mb-1">${t.cf_range}</label>
                             <input type="text" id="cfRange" value="${range}" class="w-full border rounded px-2 py-1">
                         </div>
                         <div>
-                            <label class="block text-sm mb-1">Condição:</label>
+                            <label class="block text-sm mb-1">${t.cf_condition}</label>
                             <select id="cfCondition" class="w-full border rounded px-2 py-1">
-                                <option value="greater">Maior que</option>
-                                <option value="less">Menor que</option>
-                                <option value="equal">Igual a</option>
-                                <option value="contains">Contém</option>
-                                <option value="empty">Está vazio</option>
-                                <option value="notEmpty">Não está vazio</option>
+                                <option value="greater">${t.cf_greater}</option>
+                                <option value="less">${t.cf_less}</option>
+                                <option value="equal">${t.cf_equal}</option>
+                                <option value="contains">${t.cf_contains}</option>
+                                <option value="empty">${t.cf_empty}</option>
+                                <option value="notEmpty">${t.cf_not_empty}</option>
+                                <option value="dataBar">${currentLang === 'en' ? 'Data Bar (Progress)' : 'Barra de Dados (Progresso)'}</option>
+                                <option value="colorScale">${currentLang === 'en' ? 'Color Scale (Red → Green)' : 'Escala de Cores (Vermelho → Verde)'}</option>
+                                <option value="duplicates">${currentLang === 'en' ? 'Highlight Duplicates' : 'Destacar Duplicados'}</option>
                             </select>
                         </div>
                         <div>
-                            <label class="block text-sm mb-1">Valor:</label>
+                            <label class="block text-sm mb-1">${t.cf_value}</label>
                             <input type="text" id="cfValue" class="w-full border rounded px-2 py-1">
                         </div>
                         <div class="flex gap-4">
                             <div>
-                                <label class="block text-sm mb-1">Cor do fundo:</label>
+                                <label class="block text-sm mb-1">${t.cf_bg_color}</label>
                                 <input type="color" id="cfBgColor" value="#ffcccc">
                             </div>
                             <div>
-                                <label class="block text-sm mb-1">Cor do texto:</label>
+                                <label class="block text-sm mb-1">${t.cf_text_color}</label>
                                 <input type="color" id="cfTextColor" value="#cc0000">
                             </div>
                         </div>
                     </div>
                     <div class="mt-4 flex gap-2 justify-end">
-                        <button onclick="closeModal()" class="px-4 py-2 border rounded">Cancelar</button>
-                        <button onclick="addConditionalFormat()" class="px-4 py-2 bg-green-600 text-white rounded">Aplicar</button>
+                        <button onclick="closeModal()" class="px-4 py-2 border rounded">${t.cf_cancel}</button>
+                        <button onclick="addConditionalFormat()" class="px-4 py-2 bg-green-600 text-white rounded">${t.cf_apply}</button>
                     </div>
                 </div>
             `;
@@ -2094,7 +2791,8 @@ $assetVersion = time();
             
             loadSheetData();
             closeModal();
-            updateStatus('Formatação condicional aplicada');
+            const t = excelI18n[currentLang] || excelI18n.pt;
+            updateStatus(t.cf_applied);
         }
         
         function closeModal() {
@@ -2103,28 +2801,29 @@ $assetVersion = time();
         
         // Find and Replace
         function showFindReplace() {
+            const t = excelI18n[currentLang] || excelI18n.pt;
             const html = `
                 <div class="modal-overlay" onclick="closeModal()"></div>
                 <div class="modal">
-                    <h3 class="text-lg font-bold mb-4">🔍 Buscar e Substituir</h3>
+                    <h3 class="text-lg font-bold mb-4">${t.fr_title}</h3>
                     <div class="space-y-3">
                         <div>
-                            <label class="block text-sm mb-1">Buscar:</label>
+                            <label class="block text-sm mb-1">${t.fr_find}</label>
                             <input type="text" id="findText" class="w-full border rounded px-2 py-1" autofocus>
                         </div>
                         <div>
-                            <label class="block text-sm mb-1">Substituir por:</label>
+                            <label class="block text-sm mb-1">${t.fr_replace}</label>
                             <input type="text" id="replaceText" class="w-full border rounded px-2 py-1">
                         </div>
                         <div class="flex items-center gap-2">
                             <input type="checkbox" id="matchCase">
-                            <label for="matchCase" class="text-sm">Diferenciar maiúsculas/minúsculas</label>
+                            <label for="matchCase" class="text-sm">${t.fr_match_case}</label>
                         </div>
                     </div>
                     <div class="mt-4 flex gap-2 justify-end">
-                        <button onclick="findNext()" class="px-4 py-2 border rounded">Próximo</button>
-                        <button onclick="replaceOne()" class="px-4 py-2 border rounded">Substituir</button>
-                        <button onclick="replaceAll()" class="px-4 py-2 bg-green-600 text-white rounded">Substituir Tudo</button>
+                        <button onclick="findNext()" class="px-4 py-2 border rounded">${t.fr_next}</button>
+                        <button onclick="replaceOne()" class="px-4 py-2 border rounded">${t.fr_replace_btn}</button>
+                        <button onclick="replaceAll()" class="px-4 py-2 bg-green-600 text-white rounded">${t.fr_replace_all}</button>
                     </div>
                 </div>
             `;
@@ -2160,9 +2859,10 @@ $assetVersion = time();
                     selectCell(cell);
                     cell.scrollIntoView({ block: 'center', inline: 'center' });
                 }
-                updateStatus(`Encontrado ${findIndex + 1} de ${foundCells.length}`);
+                updateStatus(`${findIndex + 1} / ${foundCells.length}`);
             } else {
-                updateStatus('Não encontrado');
+                const t = excelI18n[currentLang] || excelI18n.pt;
+                updateStatus(currentLang === 'en' ? 'Not found' : 'Não encontrado');
             }
         }
         
@@ -2204,46 +2904,186 @@ $assetVersion = time();
             }
             
             loadSheetData();
-            updateStatus(`${count} substituições realizadas`);
+            const t = excelI18n[currentLang] || excelI18n.pt;
+            updateStatus(`${count} ${t.fr_replaced_count}`);
         }
         
         // Chart
-        function showChartModal() {
-            const range = selectedRange.start && selectedRange.end ? 
-                `${selectedRange.start.dataset.id}:${selectedRange.end.dataset.id}` : 'A1:B10';
+        function extractChartData(range) {
+            if (!range || !range.includes(':')) {
+                return { labels: [], datasets: [] };
+            }
+            const [start, end] = range.split(':');
+            const startMatch = start.trim().match(/^([A-Z]+)(\d+)$/i);
+            const endMatch = (end ? end.trim() : start.trim()).match(/^([A-Z]+)(\d+)$/i);
+            if (!startMatch || !endMatch) {
+                return { labels: [], datasets: [] };
+            }
+
+            const startCol = getColIndex(startMatch[1].toUpperCase());
+            const startRow = parseInt(startMatch[2], 10) - 1;
+            const endCol = getColIndex(endMatch[1].toUpperCase());
+            const endRow = parseInt(endMatch[2], 10) - 1;
+
+            const rMin = Math.min(startRow, endRow);
+            const rMax = Math.max(startRow, endRow);
+            const cMin = Math.min(startCol, endCol);
+            const cMax = Math.max(startCol, endCol);
+
+            const rows = [];
+            for (let r = rMin; r <= rMax; r++) {
+                const row = [];
+                for (let c = cMin; c <= cMax; c++) {
+                    const cellId = getColName(c) + (r + 1);
+                    row.push(getCellValue(cellId));
+                }
+                rows.push(row);
+            }
+
+            if (rows.length === 0) return { labels: [], datasets: [] };
+
+            let hasHeader = false;
+            if (rows.length > 1) {
+                const firstRowNumeric = rows[0].some(v => !isNaN(parseNumericValue(v)));
+                const secondRowNumeric = rows[1].some(v => !isNaN(parseNumericValue(v)));
+                if (!firstRowNumeric && secondRowNumeric) {
+                    hasHeader = true;
+                }
+            }
+
+            const headerRow = hasHeader ? rows[0] : null;
+            const dataRows = hasHeader ? rows.slice(1) : rows;
+
+            const filteredRows = dataRows.filter(row => {
+                const firstCell = String(row[0] || '').trim().toUpperCase();
+                return !firstCell.startsWith('TOTAL') && !firstCell.startsWith('SOMA') && !firstCell.startsWith('SALDO');
+            });
+
+            const activeRows = filteredRows.length > 0 ? filteredRows : dataRows;
+
+            let labels = [];
+            let datasets = [];
+
+            if (cMin === cMax) {
+                const colVals = activeRows.map(r => r[0]);
+                const areNumbers = colVals.some(v => !isNaN(parseNumericValue(v)));
+                
+                if (areNumbers) {
+                    if (cMin > 0) {
+                        labels = activeRows.map((_, idx) => {
+                            const leftCell = getCellValue(getColName(cMin - 1) + (rMin + (hasHeader ? 1 : 0) + idx + 1));
+                            return leftCell ? String(leftCell) : `Item ${idx + 1}`;
+                        });
+                    } else {
+                        labels = colVals.map((_, i) => `Item ${i + 1}`);
+                    }
+                    datasets.push({
+                        label: headerRow ? String(headerRow[0]) : (document.getElementById('chartTitle')?.value || 'Valores'),
+                        data: colVals.map(v => {
+                            const n = parseNumericValue(v);
+                            return isNaN(n) ? 0 : Math.abs(n);
+                        })
+                    });
+                } else {
+                    labels = colVals.map(String);
+                    datasets.push({
+                        label: 'Contagem',
+                        data: colVals.map(() => 1)
+                    });
+                }
+            } else {
+                let labelColIdx = -1;
+                let numericColIndices = [];
+
+                for (let c = 0; c < (cMax - cMin + 1); c++) {
+                    const colVals = activeRows.map(r => r[c]);
+                    const numCount = colVals.filter(v => !isNaN(parseNumericValue(v))).length;
+                    if (numCount > colVals.length / 2) {
+                        numericColIndices.push(c);
+                    } else if (labelColIdx === -1) {
+                        labelColIdx = c;
+                    }
+                }
+
+                if (labelColIdx === -1) labelColIdx = 0;
+                labels = activeRows.map(r => String(r[labelColIdx] || ''));
+
+                if (numericColIndices.length === 0) {
+                    numericColIndices = [cMax - cMin];
+                }
+
+                for (const numCol of numericColIndices) {
+                    const colName = headerRow ? String(headerRow[numCol]) : `Série ${numCol + 1}`;
+                    const data = activeRows.map(r => {
+                        const val = parseNumericValue(r[numCol]);
+                        return isNaN(val) ? 0 : Math.abs(val);
+                    });
+                    datasets.push({
+                        label: colName,
+                        data: data
+                    });
+                }
+            }
+
+            return { labels, datasets };
+        }
+
+        function showChartModal(customRange = null, customType = null, customTitle = null) {
+            const t = excelI18n[currentLang] || excelI18n.pt;
+            
+            let range = customRange;
+            if (!range) {
+                if (selectedRange.start && selectedRange.end && selectedRange.start !== selectedRange.end) {
+                    range = `${selectedRange.start.dataset.id}:${selectedRange.end.dataset.id}`;
+                } else {
+                    range = detectDataRange();
+                }
+            }
+            
+            const chartType = customType || 'bar';
+            const chartTitle = customTitle || t.chart_default_title;
             
             const html = `
                 <div class="modal-overlay" onclick="closeModal()"></div>
-                <div class="modal" style="min-width: 600px;">
-                    <h3 class="text-lg font-bold mb-4">📊 Criar Gráfico</h3>
+                <div class="modal" style="min-width: 650px; max-width: 90vw;">
+                    <div class="flex items-center justify-between mb-4 border-b pb-3">
+                        <h3 class="text-lg font-bold">${t.chart_title_modal}</h3>
+                        <button onclick="closeModal()" class="text-gray-400 hover:text-gray-600 font-bold text-lg cursor-pointer">&times;</button>
+                    </div>
                     <div class="flex gap-4">
                         <div class="w-1/3 space-y-3">
                             <div>
-                                <label class="block text-sm mb-1">Intervalo de dados:</label>
-                                <input type="text" id="chartRange" value="${range}" class="w-full border rounded px-2 py-1">
+                                <label class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1">${t.chart_data_range}</label>
+                                <input type="text" id="chartRange" value="${range}" class="w-full border rounded px-2.5 py-1.5 text-xs font-mono" oninput="previewChart()">
                             </div>
                             <div>
-                                <label class="block text-sm mb-1">Tipo de gráfico:</label>
-                                <select id="chartType" class="w-full border rounded px-2 py-1" onchange="previewChart()">
-                                    <option value="bar">Barras</option>
-                                    <option value="line">Linhas</option>
-                                    <option value="pie">Pizza</option>
-                                    <option value="doughnut">Rosca</option>
-                                    <option value="radar">Radar</option>
+                                <label class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1">${t.chart_type}</label>
+                                <select id="chartType" class="w-full border rounded px-2.5 py-1.5 text-xs" onchange="previewChart()">
+                                    <option value="bar" ${chartType === 'bar' ? 'selected' : ''}>${t.chart_bar}</option>
+                                    <option value="line" ${chartType === 'line' ? 'selected' : ''}>${t.chart_line}</option>
+                                    <option value="pie" ${chartType === 'pie' ? 'selected' : ''}>${t.chart_pie}</option>
+                                    <option value="doughnut" ${chartType === 'doughnut' ? 'selected' : ''}>${t.chart_doughnut}</option>
+                                    <option value="radar" ${chartType === 'radar' ? 'selected' : ''}>${t.chart_radar}</option>
                                 </select>
                             </div>
                             <div>
-                                <label class="block text-sm mb-1">Título:</label>
-                                <input type="text" id="chartTitle" value="Meu Gráfico" class="w-full border rounded px-2 py-1" onchange="previewChart()">
+                                <label class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1">${t.chart_input_title}</label>
+                                <input type="text" id="chartTitle" value="${chartTitle}" class="w-full border rounded px-2.5 py-1.5 text-xs" oninput="previewChart()">
+                            </div>
+                            <div class="pt-2">
+                                <button type="button" onclick="previewChart()" class="w-full py-1.5 px-3 bg-gray-100 hover:bg-gray-200 dark:bg-gray-700 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-200 text-xs font-medium rounded transition flex items-center justify-center gap-1.5 cursor-pointer">
+                                    <span>🔄</span> <span>Atualizar Prévia</span>
+                                </button>
                             </div>
                         </div>
-                        <div class="w-2/3">
-                            <canvas id="chartPreview" width="350" height="250"></canvas>
+                        <div class="w-2/3 border rounded-lg p-2 bg-gray-50 dark:bg-gray-800 flex items-center justify-center" style="min-height: 280px; position: relative;">
+                            <canvas id="chartPreview"></canvas>
                         </div>
                     </div>
-                    <div class="mt-4 flex gap-2 justify-end">
-                        <button onclick="closeModal()" class="px-4 py-2 border rounded">Cancelar</button>
-                        <button onclick="downloadChart()" class="px-4 py-2 bg-blue-600 text-white rounded">Baixar PNG</button>
+                    <div class="mt-4 flex gap-2 justify-end border-t pt-3">
+                        <button type="button" onclick="closeModal()" class="px-4 py-2 border rounded text-xs font-medium cursor-pointer">${t.cf_cancel}</button>
+                        <button type="button" onclick="ExcelPro.insertFloatingChartFromModal(window.ExcelProHost)" class="px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded text-xs font-semibold shadow transition cursor-pointer">📌 ${currentLang === 'en' ? 'Insert on Sheet' : 'Inserir na Planilha'}</button>
+                        <button type="button" onclick="downloadChart()" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded text-xs font-semibold shadow transition cursor-pointer">${t.chart_download}</button>
                     </div>
                 </div>
             `;
@@ -2253,46 +3093,86 @@ $assetVersion = time();
             modal.innerHTML = html;
             document.body.appendChild(modal);
             
-            setTimeout(previewChart, 100);
+            setTimeout(previewChart, 60);
         }
+        window.showChartModal = showChartModal;
         
         let currentChart = null;
         
         function previewChart() {
-            const range = document.getElementById('chartRange').value;
-            const type = document.getElementById('chartType').value;
-            const title = document.getElementById('chartTitle').value;
-            
-            const values = getRangeValues(range);
-            const labels = values.map((_, i) => `Item ${i + 1}`);
-            
-            const ctx = document.getElementById('chartPreview').getContext('2d');
-            
-            if (currentChart) currentChart.destroy();
-            
-            const colors = [
-                '#4CAF50', '#2196F3', '#FF9800', '#E91E63', '#9C27B0',
-                '#00BCD4', '#FFEB3B', '#795548', '#607D8B', '#F44336'
+            const rangeInput = document.getElementById('chartRange');
+            const typeInput = document.getElementById('chartType');
+            const titleInput = document.getElementById('chartTitle');
+            if (!rangeInput || !typeInput || !titleInput) return;
+
+            const range = rangeInput.value.trim();
+            const type = typeInput.value;
+            const title = titleInput.value.trim();
+
+            const { labels, datasets } = extractChartData(range);
+            if (!labels.length || !datasets.length) return;
+
+            const canvas = document.getElementById('chartPreview');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+
+            if (currentChart) {
+                currentChart.destroy();
+                currentChart = null;
+            }
+
+            const palette = [
+                '#10b981', '#3b82f6', '#f59e0b', '#ec4899', '#8b5cf6',
+                '#06b6d4', '#f97316', '#64748b', '#14b8a6', '#ef4444'
             ];
-            
+
+            const chartDatasets = datasets.map((ds, dsIdx) => {
+                const isMultiSlices = (type === 'pie' || type === 'doughnut' || datasets.length === 1);
+                const bgColors = isMultiSlices
+                    ? labels.map((_, i) => palette[i % palette.length])
+                    : palette[dsIdx % palette.length];
+                const borderColors = isMultiSlices
+                    ? labels.map((_, i) => palette[i % palette.length])
+                    : palette[dsIdx % palette.length];
+
+                return {
+                    label: ds.label || title || 'Dados',
+                    data: ds.data,
+                    backgroundColor: type === 'line' ? 'rgba(59, 130, 246, 0.1)' : bgColors,
+                    borderColor: type === 'line' ? palette[dsIdx % palette.length] : borderColors,
+                    borderWidth: 2,
+                    fill: type === 'line' ? false : true,
+                    tension: 0.3
+                };
+            });
+
             currentChart = new Chart(ctx, {
                 type: type,
                 data: {
                     labels: labels,
-                    datasets: [{
-                        label: title,
-                        data: values.map(v => parseFloat(v) || 0),
-                        backgroundColor: colors,
-                        borderColor: type === 'line' ? '#2196F3' : colors,
-                        borderWidth: 2,
-                        fill: type === 'line' ? false : true
-                    }]
+                    datasets: chartDatasets
                 },
                 options: {
                     responsive: true,
+                    maintainAspectRatio: false,
                     plugins: {
-                        title: { display: true, text: title },
-                        legend: { display: type === 'pie' || type === 'doughnut' }
+                        title: { display: !!title, text: title, font: { size: 14, weight: 'bold' } },
+                        legend: { display: type === 'pie' || type === 'doughnut' || datasets.length > 1 },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    let lbl = context.dataset.label || '';
+                                    if (lbl) lbl += ': ';
+                                    const val = context.raw;
+                                    if (typeof val === 'number') {
+                                        lbl += 'R$ ' + val.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                                    } else {
+                                        lbl += val;
+                                    }
+                                    return lbl;
+                                }
+                            }
+                        }
                     }
                 }
             });
@@ -2307,64 +3187,285 @@ $assetVersion = time();
             updateStatus('Gráfico baixado');
         }
         
-        // CSV Import/Export
-        function importCSV() {
-            document.getElementById('csvFileInput').click();
+        // ==================== Excel (.xlsx, .xls) & CSV Import / Export Engine ====================
+        function importSpreadsheet() {
+            const input = document.getElementById('spreadsheetFileInput') || document.getElementById('csvFileInput');
+            if (input) input.click();
         }
-        
-        function handleCSVImport(event) {
-            const file = event.target.files[0];
+        function importCSV() { importSpreadsheet(); }
+
+        async function loadWorkbookData(workbook, fileName, rawBytes = null) {
+            if (!workbook.SheetNames || workbook.SheetNames.length === 0) {
+                alert('Nenhuma planilha encontrada dentro do arquivo.');
+                return;
+            }
+
+            let maxImportRow = 0;
+            let maxImportCol = 0;
+            const newSheets = [];
+
+            workbook.SheetNames.forEach((sheetName) => {
+                const ws = workbook.Sheets[sheetName];
+                if (!ws) return;
+                const newSheet = {
+                    name: sheetName,
+                    data: {},
+                    formats: {},
+                    comments: {},
+                    colWidths: {},
+                    rowHeights: {},
+                    hiddenRows: new Set(),
+                    hiddenCols: new Set(),
+                    frozenRow: 0,
+                    frozenCol: 0,
+                    conditionalFormats: [],
+                    filters: {},
+                    merges: Array.isArray(ws['!merges']) ? ws['!merges'].map(m => ({ s: { r: m.s.r, c: m.s.c }, e: { r: m.e.r, c: m.e.c } })) : [],
+                    validations: {},
+                    charts: []
+                };
+
+                const colsMeta = Array.isArray(ws['!cols']) ? ws['!cols'] : [];
+                colsMeta.forEach((cm, ci) => {
+                    if (cm && cm.wpx) newSheet.colWidths[ci] = Math.round(cm.wpx);
+                    else if (cm && cm.wch) newSheet.colWidths[ci] = Math.round(cm.wch * 7.5 + 10);
+                });
+
+                for (let cellRef in ws) {
+                    if (cellRef.startsWith('!')) continue;
+                    const cellObj = ws[cellRef];
+                    if (!cellObj) continue;
+
+                    const match = cellRef.match(/^([A-Za-z]+)([0-9]+)$/);
+                    if (match) {
+                        const cIdx = getColIndex(match[1].toUpperCase());
+                        const rIdx = parseInt(match[2]) - 1;
+                        if (rIdx > maxImportRow) maxImportRow = rIdx;
+                        if (cIdx > maxImportCol) maxImportCol = cIdx;
+                    }
+
+                    let val = cellObj.v !== undefined ? String(cellObj.v) : '';
+                    let disp = cellObj.w !== undefined ? String(cellObj.w) : val;
+
+                    const entry = { value: val, display: disp };
+                    if (cellObj.f) {
+                        entry.formula = '=' + String(cellObj.f).replace(/^=/, '');
+                    }
+
+                    newSheet.data[cellRef.toUpperCase()] = entry;
+                }
+                newSheets.push(newSheet);
+            });
+
+            if (newSheets.length === 0) {
+                alert('Nenhum dado legível na planilha.');
+                return;
+            }
+
+            let needRecreate = false;
+            if (maxImportRow + 10 > ROWS) {
+                ROWS = Math.min(maxImportRow + 20, 2000);
+                needRecreate = true;
+            }
+            if (maxImportCol + 5 > COLS) {
+                COLS = Math.min(maxImportCol + 10, 100);
+                needRecreate = true;
+            }
+
+            sheets = newSheets;
+            currentSheet = 0;
+
+            let importWarnings = [];
+            if (rawBytes && window.ExcelPro && typeof ExcelPro.inspectAndApplyImportedXlsx === 'function') {
+                const info = await ExcelPro.inspectAndApplyImportedXlsx(rawBytes, sheets, window.JSZip);
+                importWarnings = info?.warnings || [];
+            }
+
+            if (needRecreate) {
+                createHeaders();
+                createCells();
+            }
+
+            renderSheetTabs();
+            loadSheetData();
+            updateDependentCells();
+            selectCell(document.querySelector('.cell'));
+            if (importWarnings.length > 0) {
+                const labelsPt = { vba: 'macros VBA', powerquery: 'conexões Power Query', pivot: 'Tabelas Dinâmicas nativas', extlinks: 'links externos', charts: 'gráficos embutidos do arquivo' };
+                const labelsEn = { vba: 'VBA macros', powerquery: 'Power Query connections', pivot: 'native PivotTables', extlinks: 'external links', charts: 'embedded workbook charts' };
+                const map = currentLang === 'en' ? labelsEn : labelsPt;
+                const listStr = importWarnings.map(w => map[w] || w).join(', ');
+                const msg = currentLang === 'en'
+                    ? `⚠️ Imported "${fileName}" with limitations: ${listStr} are not executed/preserved. Save as a new copy before overwriting the original file.`
+                    : `⚠️ "${fileName}" importado com limitações: ${listStr} não são executados/preservados. Salve como cópia para não sobrescrever o arquivo original.`;
+                updateStatus(msg);
+            } else {
+                updateStatus(currentLang === 'en' ? `✅ Sheet loaded: ${fileName}` : `✅ Planilha carregada: ${fileName}`);
+            }
+        }
+
+        async function convertSpreadsheetViaServer(file) {
+            updateStatus(`⏳ Processando ${file.name} no servidor...`);
+            try {
+                const formData = new FormData();
+                formData.append('excelfile', file);
+                const res = await fetch('api/convert_excel.php', { method: 'POST', body: formData });
+                const result = await res.json();
+                if (result.success && result.data) {
+                    const binaryStr = atob(result.data);
+                    const len = binaryStr.length;
+                    const bytes = new Uint8Array(len);
+                    for (let i = 0; i < len; i++) {
+                        bytes[i] = binaryStr.charCodeAt(i);
+                    }
+                    const workbook = XLSX.read(bytes, { type: 'array', cellFormula: true, cellStyles: true });
+                    saveUndo();
+                    loadWorkbookData(workbook, file.name, bytes);
+                } else {
+                    alert("Erro ao processar planilha: " + (result.error || "Formato não suportado."));
+                }
+            } catch (err) {
+                console.error("Erro no processamento remoto da planilha:", err);
+                alert("Falha de conexão ao processar planilha no servidor.");
+            }
+        }
+
+        async function handleFileImport(event) {
+            const file = event.target ? event.target.files[0] : event;
             if (!file) return;
-            
+
+            const name = file.name.toLowerCase();
+            const docBaseName = file.name.replace(/\.[^/.]+$/, "");
+            const nameEl = document.getElementById('fileName');
+            if (nameEl) nameEl.value = docBaseName;
+
+            updateStatus(currentLang === 'en' ? `Opening ${file.name}...` : `Abrindo ${file.name}...`);
+
+            // Se for formato Mac Apple Numbers, StarOffice .sxc ou outros formatos exóticos
+            if (name.endsWith('.numbers') || name.endsWith('.sxc')) {
+                await convertSpreadsheetViaServer(file);
+                if (event && event.target) event.target.value = '';
+                return;
+            }
+
+            // Para todos os formatos nativos (.xlsx, .xls, .xlsm, .xlsb, .ods, .fods, .csv, .tsv, .txt, .xml)
             const reader = new FileReader();
             reader.onload = (e) => {
-                saveUndo();
-                const sheet = sheets[currentSheet];
-                const lines = e.target.result.split('\n');
-                
-                lines.forEach((line, row) => {
-                    const cells = line.split(/[,;]/);
-                    cells.forEach((value, col) => {
-                        if (value.trim()) {
-                            const cellId = getColName(col) + (row + 1);
-                            sheet.data[cellId] = { value: value.trim(), display: value.trim() };
-                        }
-                    });
-                });
-                
-                loadSheetData();
-                updateStatus('CSV importado');
+                try {
+                    if (typeof XLSX === 'undefined') {
+                        alert(currentLang === 'en' ? 'Excel module loading, please try again.' : 'Módulo de leitura Excel em carregamento, tente novamente em instantes.');
+                        return;
+                    }
+
+                    saveUndo();
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, { type: 'array', cellFormula: true, cellStyles: true });
+                    loadWorkbookData(workbook, file.name, data);
+                } catch (err) {
+                    console.warn('Tentativa direta com SheetJS falhou, tentando conversor remoto na VPS:', err);
+                    convertSpreadsheetViaServer(file);
+                }
             };
-            reader.readAsText(file);
-            event.target.value = '';
+            reader.readAsArrayBuffer(file);
+
+            if (event && event.target) event.target.value = '';
         }
-        
+
+        function handleCSVImport(event) {
+            handleFileImport(event);
+        }
+
+        // Exportação Nativa .XLSX (Compatível 100% com Microsoft Excel, Google Planilhas e LibreOffice)
+        function exportXLSX() {
+            try {
+                if (typeof XLSX === 'undefined') {
+                    exportCSV();
+                    return;
+                }
+                if (window.ExcelPro && ExcelPro.exportXLSXPro(window.ExcelProHost)) {
+                    return;
+                }
+
+                const wb = XLSX.utils.book_new();
+
+                sheets.forEach((sheet, idx) => {
+                    const wsData = [];
+                    let maxR = 0, maxC = 0;
+
+                    for (let cellId in sheet.data) {
+                        const match = cellId.match(/^([A-Z]+)([0-9]+)$/);
+                        if (match) {
+                            const cIdx = getColIndex(match[1]);
+                            const rIdx = parseInt(match[2]) - 1;
+                            if (rIdx > maxR) maxR = rIdx;
+                            if (cIdx > maxC) maxC = cIdx;
+                        }
+                    }
+
+                    for (let r = 0; r <= Math.max(maxR, 9); r++) {
+                        const row = [];
+                        for (let c = 0; c <= Math.max(maxC, 9); c++) {
+                            const cellId = getColName(c) + (r + 1);
+                            const cellObj = sheet.data[cellId];
+                            row.push(cellObj ? (cellObj.value || '') : '');
+                        }
+                        wsData.push(row);
+                    }
+
+                    const ws = XLSX.utils.aoa_to_sheet(wsData);
+                    const safeSheetName = (sheet.name || `Planilha${idx + 1}`).substring(0, 31);
+                    XLSX.utils.book_append_sheet(wb, ws, safeSheetName);
+                });
+
+                const rawName = document.getElementById('fileName').value || 'Pasta1';
+                const fileName = rawName.replace(/\.[^/.]+$/, "") + '.xlsx';
+                XLSX.writeFile(wb, fileName);
+                updateStatus(currentLang === 'en' ? '💾 Excel .XLSX exported' : '💾 Planilha .XLSX exportada');
+            } catch (err) {
+                console.error('Erro ao exportar XLSX:', err);
+                exportCSV();
+            }
+        }
+
         function exportCSV() {
             const sheet = sheets[currentSheet];
             let csv = '';
-            
+
             for (let r = 0; r < ROWS; r++) {
                 const row = [];
                 let hasData = false;
-                
+
                 for (let c = 0; c < COLS; c++) {
                     const cellId = getColName(c) + (r + 1);
                     const value = sheet.data[cellId]?.value || '';
-                    row.push(value);
+                    row.push(value.includes(';') ? `"${value}"` : value);
                     if (value) hasData = true;
                 }
-                
+
                 if (hasData) csv += row.join(';') + '\n';
             }
-            
+
             const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
             const link = document.createElement('a');
             link.href = URL.createObjectURL(blob);
-            link.download = document.getElementById('fileName').value + '.csv';
+            const rawName = document.getElementById('fileName').value || 'Pasta1';
+            link.download = rawName.replace(/\.[^/.]+$/, "") + '.csv';
             link.click();
-            
-            updateStatus('CSV exportado');
+
+            updateStatus(currentLang === 'en' ? '💾 CSV exported' : '💾 CSV exportado');
         }
+
+        // Suporte a Arrastar e Soltar (Drag & Drop) de planilhas Excel / CSV direto na janela
+        window.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+        });
+        window.addEventListener('drop', (e) => {
+            e.preventDefault();
+            if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+                handleFileImport(e.dataTransfer.files[0]);
+            }
+        });
         
         // Local Storage
         function saveToLocalStorage() {
@@ -2378,29 +3479,181 @@ $assetVersion = time();
                 darkMode: darkMode
             };
             localStorage.setItem('excelCloneData', JSON.stringify(data));
-            updateStatus('Salvo no navegador!');
+            const t = excelI18n[currentLang] || excelI18n.pt;
+            updateStatus(t.status_saved);
         }
         
-        function loadFromLocalStorage(silent = false) {
-            const saved = localStorage.getItem('excelCloneData');
-            if (saved) {
-                try {
-                    const data = JSON.parse(saved);
-                    document.getElementById('fileName').value = data.fileName || 'Pasta1';
-                    sheets = data.sheets.map(s => ({
-                        ...s,
-                        hiddenRows: new Set(s.hiddenRows || []),
-                        hiddenCols: new Set(s.hiddenCols || [])
-                    }));
-                    if (data.darkMode) toggleDarkMode();
-                    if (!silent) {
-                        renderSheetTabs();
-                        createHeaders();
-                        createCells();
-                        updateStatus('Carregado do navegador!');
+        function normalizeSheetData(rawSheet) {
+            if (!rawSheet) return null;
+            const normalizedData = {};
+            const normalizedFormats = {};
+
+            // 1. If rawSheet has 'rows' (2D array, e.g. from officeclone_import_data)
+            if (Array.isArray(rawSheet.rows)) {
+                rawSheet.rows.forEach((rowArr, rIdx) => {
+                    if (Array.isArray(rowArr)) {
+                        rowArr.forEach((val, cIdx) => {
+                            if (val !== undefined && val !== null && val !== '') {
+                                const cellId = `${getColName(cIdx)}${rIdx + 1}`;
+                                normalizedData[cellId] = {
+                                    value: String(val),
+                                    display: String(val)
+                                };
+                            }
+                        });
                     }
+                });
+            }
+
+            // 2. If rawSheet has 'data' or 'cells' as an object
+            const sourceCells = rawSheet.data || rawSheet.cells || {};
+            for (const [key, rawVal] of Object.entries(sourceCells)) {
+                let cellId = key;
+                // If key is 'row,col' format (e.g. '0,0' or '5,1')
+                if (/^\d+,\d+$/.test(key)) {
+                    const [rStr, cStr] = key.split(',');
+                    const r = parseInt(rStr, 10);
+                    const c = parseInt(cStr, 10);
+                    cellId = `${getColName(c)}${r + 1}`;
+                } else {
+                    cellId = key.toUpperCase();
+                }
+
+                if (rawVal !== undefined && rawVal !== null) {
+                    if (typeof rawVal === 'object' && rawVal !== null && rawVal.value !== undefined) {
+                        normalizedData[cellId] = {
+                            value: rawVal.value,
+                            display: rawVal.display !== undefined ? rawVal.display : String(rawVal.value),
+                            formula: rawVal.formula || undefined
+                        };
+                    } else {
+                        normalizedData[cellId] = {
+                            value: String(rawVal),
+                            display: String(rawVal)
+                        };
+                    }
+                }
+            }
+
+            // 3. Formats normalization
+            const sourceFormats = rawSheet.formats || {};
+            for (const [key, rawFormat] of Object.entries(sourceFormats)) {
+                let cellId = key;
+                if (/^\d+,\d+$/.test(key)) {
+                    const [rStr, cStr] = key.split(',');
+                    const r = parseInt(rStr, 10);
+                    const c = parseInt(cStr, 10);
+                    cellId = `${getColName(c)}${r + 1}`;
+                } else {
+                    cellId = key.toUpperCase();
+                }
+
+                normalizedFormats[cellId] = {
+                    ...rawFormat,
+                    backgroundColor: rawFormat.backgroundColor || rawFormat.bgColor || undefined
+                };
+            }
+
+            return {
+                name: rawSheet.name || 'Planilha1',
+                data: normalizedData,
+                formats: normalizedFormats,
+                comments: rawSheet.comments || {},
+                colWidths: rawSheet.colWidths || {},
+                rowHeights: rawSheet.rowHeights || {},
+                hiddenRows: new Set(rawSheet.hiddenRows || []),
+                hiddenCols: new Set(rawSheet.hiddenCols || []),
+                frozenRow: rawSheet.frozenRow || 0,
+                frozenCol: rawSheet.frozenCol || 0,
+                conditionalFormats: rawSheet.conditionalFormats || [],
+                filters: rawSheet.filters || {},
+                merges: rawSheet.merges || [],
+                validations: rawSheet.validations || {},
+                charts: rawSheet.charts || []
+            };
+        }
+
+        function loadFromLocalStorage(silent = false) {
+            let importedData = null;
+
+            // Check incoming import payloads from ECALC Suite tools
+            const incomingData = localStorage.getItem('officeclone_import_data');
+            const incomingPayload = localStorage.getItem('officeclone_import_payload');
+            const saved = localStorage.getItem('excelCloneData');
+
+            if (incomingData) {
+                try {
+                    const parsed = JSON.parse(incomingData);
+                    const title = parsed.filename ? parsed.filename.replace(/\.csv$/i, '') : 'Importação ECALC';
+                    const sheetObj = normalizeSheetData(parsed);
+                    if (sheetObj) {
+                        importedData = {
+                            fileName: title,
+                            sheets: [sheetObj]
+                        };
+                    }
+                    localStorage.removeItem('officeclone_import_data');
                 } catch (e) {
-                    console.error('Error loading:', e);
+                    console.error('Error importing officeclone_import_data:', e);
+                }
+            } else if (incomingPayload) {
+                try {
+                    const parsed = JSON.parse(incomingPayload);
+                    const title = parsed.title || 'Importação ECALC';
+                    const sheetObj = normalizeSheetData(parsed);
+                    if (sheetObj) {
+                        importedData = {
+                            fileName: title,
+                            sheets: [sheetObj]
+                        };
+                    }
+                    localStorage.removeItem('officeclone_import_payload');
+                } catch (e) {
+                    console.error('Error importing officeclone_import_payload:', e);
+                }
+            } else if (saved) {
+                try {
+                    const parsed = JSON.parse(saved);
+                    importedData = {
+                        fileName: parsed.fileName || 'Pasta1',
+                        darkMode: parsed.darkMode,
+                        sheets: (parsed.sheets && parsed.sheets.length > 0)
+                            ? parsed.sheets.map(s => normalizeSheetData(s)).filter(Boolean)
+                            : [normalizeSheetData(parsed)].filter(Boolean)
+                    };
+                } catch (e) {
+                    console.error('Error loading excelCloneData:', e);
+                }
+            }
+
+            if (importedData && importedData.sheets && importedData.sheets.length > 0) {
+                if (importedData.fileName) {
+                    const fnEl = document.getElementById('fileName');
+                    if (fnEl) fnEl.value = importedData.fileName;
+                    document.title = `${importedData.fileName} - ExcelClone`;
+                }
+                sheets = importedData.sheets;
+                currentSheet = 0;
+                if (incomingData || incomingPayload) {
+                    try {
+                        localStorage.setItem('excelCloneData', JSON.stringify({
+                            fileName: importedData.fileName,
+                            sheets: importedData.sheets.map(s => ({
+                                ...s,
+                                hiddenRows: Array.from(s.hiddenRows || []),
+                                hiddenCols: Array.from(s.hiddenCols || [])
+                            })),
+                            darkMode: darkMode
+                        }));
+                    } catch (e) {}
+                }
+                if (importedData.darkMode && !darkMode) toggleDarkMode();
+                if (!silent) {
+                    renderSheetTabs();
+                    createHeaders();
+                    createCells();
+                    const t = excelI18n[currentLang] || excelI18n.pt;
+                    updateStatus(t.status_loaded || 'Planilha carregada');
                 }
             }
         }
@@ -2409,7 +3662,8 @@ $assetVersion = time();
         function toggleDarkMode() {
             darkMode = !darkMode;
             document.body.classList.toggle('dark-mode', darkMode);
-            document.getElementById('darkModeBtn').textContent = darkMode ? '☀️ Modo Claro' : '🌙 Modo Escuro';
+            const t = excelI18n[currentLang] || excelI18n.pt;
+            document.getElementById('darkModeBtn').textContent = darkMode ? t.btn_light_mode : t.btn_dark_mode;
         }
         
         // Quick function insert
@@ -2447,29 +3701,237 @@ $assetVersion = time();
         }
         
         function updateStatusBar() {
+            const t = excelI18n[currentLang] || excelI18n.pt;
             const cells = getSelectedCells();
             if (cells.length > 1) {
                 const values = cells.map(c => {
                     const data = sheets[currentSheet].data[c.dataset.id];
-                    return parseFloat(data?.value);
+                    return parseNumericValue(data?.value);
                 }).filter(v => !isNaN(v));
                 
                 if (values.length > 0) {
                     const sum = values.reduce((a, b) => a + b, 0);
                     const avg = sum / values.length;
+                    const fmtNum = (n) => n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
                     document.getElementById('statusBar').textContent = 
-                        `Média: ${avg.toFixed(2)} | Contagem: ${values.length} | Soma: ${sum.toFixed(2)}`;
+                        `${t.stat_avg}: ${fmtNum(avg)} | ${t.stat_count}: ${values.length} | ${t.stat_sum}: ${fmtNum(sum)}`;
                     return;
                 }
             }
-            document.getElementById('statusBar').textContent = 'Pronto';
+            document.getElementById('statusBar').textContent = t.status_ready;
         }
         
         // Initialize
         init();
     </script>
+    <!-- ==========================================================================
+         Modais do Assistente de Inteligência Artificial (ExcelClone)
+         ========================================================================== -->
+
+    <!-- Modal 1: Assistente de Fórmulas com IA -->
+    <div id="aiFormulaModal" class="hidden fixed inset-0 z-50 items-center justify-center bg-black/60 backdrop-blur-xs p-4">
+        <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-2xl border border-gray-200 dark:border-gray-700 w-full max-w-xl overflow-hidden animate-scaleIn">
+            <div class="bg-gradient-to-r from-emerald-600 to-teal-600 px-6 py-4 flex items-center justify-between text-white">
+                <div class="flex items-center gap-2.5">
+                    <span class="text-2xl">✨</span>
+                    <div>
+                        <h3 class="font-bold text-base leading-tight">Assistente de Fórmulas com IA</h3>
+                        <p class="text-xs text-emerald-100">Gere fórmulas inteligentes por linguagem natural para a célula <span id="aiFormulaTargetCell" class="font-extrabold underline">A1</span></p>
+                    </div>
+                </div>
+                <button onclick="ExcelAi.closeFormulaModal()" class="text-white/80 hover:text-white text-xl font-bold p-1 cursor-pointer">✕</button>
+            </div>
+
+            <div class="p-6 space-y-4">
+                <!-- Sugestões Rápidas -->
+                <div>
+                    <label class="block text-xs font-bold text-gray-500 dark:text-gray-400 mb-1.5 uppercase tracking-wider">Sugestões de Cálculo:</label>
+                    <div class="flex flex-wrap gap-1.5 text-xs">
+                        <button type="button" onclick="ExcelAi.setFormulaChip('Somar os valores da coluna se a coluna de status for Pago')" class="px-2.5 py-1 rounded-full bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:hover:bg-emerald-900/60 border border-emerald-300 dark:border-emerald-700 text-emerald-700 dark:text-emerald-300 transition-colors cursor-pointer">➕ Somar se Pago (SOMASES)</button>
+                        <button type="button" onclick="ExcelAi.setFormulaChip('Média dos valores apenas se for maior que zero')" class="px-2.5 py-1 rounded-full bg-teal-50 hover:bg-teal-100 dark:bg-teal-950/40 dark:hover:bg-teal-900/60 border border-teal-300 dark:border-teal-700 text-teal-700 dark:text-teal-300 transition-colors cursor-pointer">📊 Média Condicional</button>
+                        <button type="button" onclick="ExcelAi.setFormulaChip('Procurar o código na tabela de preços e retornar o valor')" class="px-2.5 py-1 rounded-full bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/40 dark:hover:bg-blue-900/60 border border-blue-300 dark:border-blue-700 text-blue-700 dark:text-blue-300 transition-colors cursor-pointer">🔍 Buscar Valor (PROCV)</button>
+                        <button type="button" onclick="ExcelAi.setFormulaChip('Se o valor for maior que 1000 aplicar 10% de desconto senão 5%')" class="px-2.5 py-1 rounded-full bg-purple-50 hover:bg-purple-100 dark:bg-purple-950/40 dark:hover:bg-purple-900/60 border border-purple-300 dark:border-purple-700 text-purple-700 dark:text-purple-300 transition-colors cursor-pointer">🔀 Condicional SE/IF</button>
+                    </div>
+                </div>
+
+                <!-- Input do Prompt -->
+                <div>
+                    <label class="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">O que você deseja calcular nesta célula?</label>
+                    <textarea id="aiFormulaPromptInput" rows="3" class="w-full border border-gray-300 dark:border-gray-600 rounded-xl p-3 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:bg-gray-700 dark:text-white resize-none" placeholder="Ex: Somar a coluna C quando a coluna B for 'Aprovado' e a data for deste ano..."></textarea>
+                </div>
+
+                <!-- Loader -->
+                <div id="aiFormulaLoader" class="hidden flex-col items-center justify-center p-4 bg-emerald-50 dark:bg-emerald-950/30 rounded-xl border border-emerald-300 dark:border-emerald-700">
+                    <div class="w-8 h-8 border-3 border-emerald-200 border-t-emerald-600 rounded-full animate-spin mb-2"></div>
+                    <span class="text-xs font-bold text-emerald-800 dark:text-emerald-200">Consultando IA e gerando fórmula exata...</span>
+                </div>
+
+                <!-- Box de Resultado -->
+                <div id="aiFormulaResultBox" class="hidden space-y-3 bg-gray-50 dark:bg-gray-900 p-4 rounded-xl border border-gray-200 dark:border-gray-700">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold text-gray-500 uppercase">Fórmula Gerada:</span>
+                        <span class="text-xs text-emerald-600 font-semibold">1 Crédito 4U</span>
+                    </div>
+                    <div class="bg-white dark:bg-gray-800 p-3 rounded-lg border border-emerald-400 font-mono text-base font-extrabold text-emerald-700 dark:text-emerald-300 select-all" id="aiFormulaOutput">
+                        =SOMA()
+                    </div>
+                    <p class="text-xs text-gray-600 dark:text-gray-400" id="aiFormulaExplanation"></p>
+                    <button type="button" onclick="ExcelAi.applyFormulaToCell()" class="w-full py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg shadow transition-all text-xs flex items-center justify-center gap-1.5 cursor-pointer">
+                        <span>✓</span> <span>Inserir Fórmula na Célula</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="bg-gray-50 dark:bg-gray-900 px-6 py-3 flex items-center justify-between border-t border-gray-200 dark:border-gray-700">
+                <button type="button" onclick="ExcelAi.closeFormulaModal()" class="px-4 py-1.5 text-xs text-gray-600 dark:text-gray-300 hover:text-gray-900 font-semibold cursor-pointer">Cancelar</button>
+                <button type="button" onclick="ExcelAi.runGenerateFormula()" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg shadow-md transition-all text-xs flex items-center gap-1.5 cursor-pointer">
+                    <span>⚡</span> <span>Gerar com IA</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal 2: Gerador de Planilhas por Prompt -->
+    <div id="aiSheetModal" class="hidden fixed inset-0 z-50 items-center justify-center bg-black/60 backdrop-blur-xs p-4">
+        <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-2xl border border-gray-200 dark:border-gray-700 w-full max-w-xl overflow-hidden animate-scaleIn">
+            <div class="bg-gradient-to-r from-green-700 to-emerald-600 px-6 py-4 flex items-center justify-between text-white">
+                <div class="flex items-center gap-2.5">
+                    <span class="text-2xl">🪄</span>
+                    <div>
+                        <h3 class="font-bold text-base leading-tight">Gerador de Planilhas por Prompt com IA</h3>
+                        <p class="text-xs text-green-100">Crie tabelas completas com colunas, dados e fórmulas reais prontas</p>
+                    </div>
+                </div>
+                <button onclick="ExcelAi.closeGenerateSheetModal()" class="text-white/80 hover:text-white text-xl font-bold p-1 cursor-pointer">✕</button>
+            </div>
+
+            <div class="p-6 space-y-4">
+                <!-- Sugestões Rápidas -->
+                <div>
+                    <label class="block text-xs font-bold text-gray-500 dark:text-gray-400 mb-1.5 uppercase tracking-wider">
+                        <span data-lang="pt">Modelos Prontos por IA:</span>
+                        <span data-lang="en">Ready AI Templates:</span>
+                    </label>
+                    <div class="flex flex-wrap gap-1.5 text-xs">
+                        <!-- PT Chips -->
+                        <div data-lang="pt" class="flex flex-wrap gap-1.5">
+                            <button type="button" onclick="ExcelAi.setSheetChip('Fluxo de Caixa Mensal para pequena empresa, com Entradas, Custos Fixos, Variáveis, Saldo e Margem')" class="px-2.5 py-1 rounded-full bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:hover:bg-emerald-900/60 border border-emerald-300 dark:border-emerald-700 text-emerald-700 dark:text-emerald-300 transition-colors cursor-pointer">💰 Fluxo de Caixa Mensal</button>
+                            <button type="button" onclick="ExcelAi.setSheetChip('Controle de Estoque de Loja com Código, Produto, Qtd Mínima, Qtd Atual, Preço de Custo e Total')" class="px-2.5 py-1 rounded-full bg-teal-50 hover:bg-teal-100 dark:bg-teal-950/40 dark:hover:bg-teal-900/60 border border-teal-300 dark:border-teal-700 text-teal-700 dark:text-teal-300 transition-colors cursor-pointer">📦 Controle de Estoque</button>
+                            <button type="button" onclick="ExcelAi.setSheetChip('Orçamento de Reforma Residencial com Serviço, Fornecedor, Metragem, Valor Unitário e Subtotal')" class="px-2.5 py-1 rounded-full bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/40 dark:hover:bg-blue-900/60 border border-blue-300 dark:border-blue-700 text-blue-700 dark:text-blue-300 transition-colors cursor-pointer">🔨 Orçamento de Reforma</button>
+                            <button type="button" onclick="ExcelAi.setSheetChip('Quadro de Vendas da Equipe com Vendedor, Meta, Realizado, Percentual Atingido e Comissão')" class="px-2.5 py-1 rounded-full bg-purple-50 hover:bg-purple-100 dark:bg-purple-950/40 dark:hover:bg-purple-900/60 border border-purple-300 dark:border-purple-700 text-purple-700 dark:text-purple-300 transition-colors cursor-pointer">🎯 Vendas & Comissões</button>
+                        </div>
+                        <!-- EN Chips -->
+                        <div data-lang="en" class="flex flex-wrap gap-1.5">
+                            <button type="button" onclick="ExcelAi.setSheetChip('Monthly Cash Flow for a SaaS startup with Inflows, Fixed Costs, Variable Expenses, Net Burn, Balance and Runway')" class="px-2.5 py-1 rounded-full bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:hover:bg-emerald-900/60 border border-emerald-300 dark:border-emerald-700 text-emerald-700 dark:text-emerald-300 transition-colors cursor-pointer">💰 SaaS Monthly Cash Flow</button>
+                            <button type="button" onclick="ExcelAi.setSheetChip('Store Inventory Tracking with SKU, Product Name, Reorder Level, In-Stock, Unit Cost and Total Valuation')" class="px-2.5 py-1 rounded-full bg-teal-50 hover:bg-teal-100 dark:bg-teal-950/40 dark:hover:bg-teal-900/60 border border-teal-300 dark:border-teal-700 text-teal-700 dark:text-teal-300 transition-colors cursor-pointer">📦 Inventory Tracking</button>
+                            <button type="button" onclick="ExcelAi.setSheetChip('Quarterly Marketing Budget with Channel, Allocated Spend, Cost Per Lead, Conversions and Projected ROI')" class="px-2.5 py-1 rounded-full bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/40 dark:hover:bg-blue-900/60 border border-blue-300 dark:border-blue-700 text-blue-700 dark:text-blue-300 transition-colors cursor-pointer">📊 Marketing Budget & ROI</button>
+                            <button type="button" onclick="ExcelAi.setSheetChip('Sales Pipeline and Commissions with Sales Rep, Target Quota, Closed Deals, Attainment Rate and Commission Payout')" class="px-2.5 py-1 rounded-full bg-purple-50 hover:bg-purple-100 dark:bg-purple-950/40 dark:hover:bg-purple-900/60 border border-purple-300 dark:border-purple-700 text-purple-700 dark:text-purple-300 transition-colors cursor-pointer">🎯 Sales & Commissions</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Input do Prompt -->
+                <div>
+                    <label class="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">
+                        <span data-lang="pt">Qual planilha você deseja criar?</span>
+                        <span data-lang="en">What spreadsheet would you like to create?</span>
+                    </label>
+                    <textarea id="aiSheetPromptInput" rows="3" class="w-full border border-gray-300 dark:border-gray-600 rounded-xl p-3 text-sm focus:outline-none focus:ring-2 focus:ring-green-500 dark:bg-gray-700 dark:text-white resize-none" placeholder="Ex: Tabela de despesas mensais familiares dividida por categorias com linha de soma no final..."></textarea>
+                </div>
+
+                <div class="flex items-center gap-3">
+                    <label class="text-xs font-bold text-gray-600 dark:text-gray-400">Onde inserir:</label>
+                    <select id="aiSheetTargetMode" class="text-xs border rounded-lg px-2.5 py-1.5 dark:bg-gray-700 dark:border-gray-600 dark:text-white">
+                        <option value="new">Criar em Nova Aba (Recomendado)</option>
+                        <option value="current">Preencher na Planilha Atual</option>
+                    </select>
+                </div>
+
+                <!-- Loader -->
+                <div id="aiSheetLoader" class="hidden flex-col items-center justify-center p-6 bg-emerald-50 dark:bg-emerald-950/30 rounded-xl border border-emerald-300 dark:border-emerald-700">
+                    <div class="w-10 h-10 border-4 border-emerald-200 border-t-emerald-600 rounded-full animate-spin mb-3"></div>
+                    <span class="text-sm font-bold text-emerald-800 dark:text-emerald-200">Construindo tabela, dados e fórmulas com IA...</span>
+                    <span class="text-xs text-emerald-600 dark:text-emerald-400 mt-1">Isso leva apenas alguns segundos</span>
+                </div>
+            </div>
+
+            <div class="bg-gray-50 dark:bg-gray-900 px-6 py-3 flex items-center justify-between border-t border-gray-200 dark:border-gray-700">
+                <button type="button" onclick="ExcelAi.closeGenerateSheetModal()" class="px-4 py-1.5 text-xs text-gray-600 dark:text-gray-300 hover:text-gray-900 font-semibold cursor-pointer">Cancelar</button>
+                <button type="button" onclick="ExcelAi.runGenerateSheet()" class="px-5 py-2 bg-green-700 hover:bg-green-800 text-white font-bold rounded-lg shadow-md transition-all text-xs flex items-center gap-1.5 cursor-pointer">
+                    <span>🚀</span> <span>Gerar Planilha com IA</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal 3: Analista de Dados & Insights IA -->
+    <div id="aiAnalyzeModal" class="hidden fixed inset-0 z-50 items-center justify-center bg-black/60 backdrop-blur-xs p-4">
+        <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-2xl border border-gray-200 dark:border-gray-700 w-full max-w-xl overflow-hidden animate-scaleIn">
+            <div class="bg-gradient-to-r from-teal-700 to-cyan-600 px-6 py-4 flex items-center justify-between text-white">
+                <div class="flex items-center gap-2.5">
+                    <span class="text-2xl">💡</span>
+                    <div>
+                        <h3 class="font-bold text-base leading-tight">Analista de Dados & Insights com IA</h3>
+                        <p class="text-xs text-teal-100">Diagnóstico executivo, tendências e recomendação de gráficos</p>
+                    </div>
+                </div>
+                <button onclick="ExcelAi.closeAnalyzeModal()" class="text-white/80 hover:text-white text-xl font-bold p-1 cursor-pointer">✕</button>
+            </div>
+
+            <div class="p-6 space-y-4">
+                <p id="aiAnalyzeDataCount" class="text-xs font-semibold text-gray-600 dark:text-gray-400"></p>
+
+                <!-- Loader -->
+                <div id="aiAnalyzeLoader" class="hidden flex-col items-center justify-center p-6 bg-teal-50 dark:bg-teal-950/30 rounded-xl border border-teal-300 dark:border-teal-700">
+                    <div class="w-10 h-10 border-4 border-teal-200 border-t-teal-600 rounded-full animate-spin mb-3"></div>
+                    <span class="text-sm font-bold text-teal-800 dark:text-teal-200">Processando métricas e gerando diagnóstico com IA...</span>
+                </div>
+
+                <!-- Box de Resultados -->
+                <div id="aiAnalyzeResultBox" class="hidden space-y-4 max-h-[60vh] overflow-y-auto pr-1">
+                    <!-- Resumo Executivo -->
+                    <div class="bg-teal-50 dark:bg-teal-950/30 p-3.5 rounded-xl border border-teal-200 dark:border-teal-800">
+                        <span class="text-xs font-bold uppercase tracking-wider text-teal-800 dark:text-teal-300 block mb-1">Resumo dos Dados:</span>
+                        <p id="aiAnalyzeSummary" class="text-xs text-gray-800 dark:text-gray-200 leading-relaxed"></p>
+                    </div>
+
+                    <!-- Principais Insights -->
+                    <div>
+                        <span class="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 block mb-1.5">Principais Insights & Destaques:</span>
+                        <ul id="aiAnalyzeInsightsList" class="space-y-1.5 text-xs text-gray-700 dark:text-gray-300"></ul>
+                    </div>
+
+                    <!-- Alertas / Anomalias -->
+                    <div id="aiAnalyzeAnomaliesBox" class="hidden bg-amber-50 dark:bg-amber-950/30 p-3 rounded-xl border border-amber-200 dark:border-amber-800">
+                        <span class="text-xs font-bold uppercase tracking-wider text-amber-800 dark:text-amber-300 block mb-1">⚠️ Atenção aos Dados:</span>
+                        <ul id="aiAnalyzeAnomaliesList" class="space-y-1 text-xs"></ul>
+                    </div>
+
+                    <!-- Gráfico Recomendado -->
+                    <div id="aiAnalyzeChartRecBox" class="hidden bg-blue-50 dark:bg-blue-950/30 p-3.5 rounded-xl border border-blue-200 dark:border-blue-800 flex items-center justify-between">
+                        <div>
+                            <span class="text-xs font-bold uppercase tracking-wider text-blue-800 dark:text-blue-300 block">📊 Gráfico Recomendado:</span>
+                            <span id="aiAnalyzeChartTitle" class="text-xs font-extrabold text-blue-900 dark:text-blue-100 block"></span>
+                            <p id="aiAnalyzeChartReason" class="text-[11px] text-blue-700 dark:text-blue-300 mt-0.5"></p>
+                        </div>
+                        <button type="button" onclick="ExcelAi.openRecommendedChart()" class="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-lg shadow transition-all cursor-pointer">
+                            Abrir Gráficos
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-gray-50 dark:bg-gray-900 px-6 py-3 flex items-center justify-between border-t border-gray-200 dark:border-gray-700">
+                <button type="button" onclick="ExcelAi.closeAnalyzeModal()" class="px-4 py-1.5 text-xs text-gray-600 dark:text-gray-300 hover:text-gray-900 font-semibold cursor-pointer">Fechar</button>
+                <button type="button" onclick="ExcelAi.runDataAnalysis()" class="px-5 py-2 bg-teal-600 hover:bg-teal-700 text-white font-bold rounded-lg shadow-md transition-all text-xs flex items-center gap-1.5 cursor-pointer">
+                    <span>🔍</span> <span>Executar Análise</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
     <footer class="footer-clean py-8 text-center text-gray-500/50">
-        <p class="text-[10px] uppercase tracking-[0.2em] opacity-50">&copy; 2026 4U.IA.BR - Todos os direitos reservados</p>
+        <p class="text-[10px] uppercase tracking-[0.2em] opacity-50" data-i18n="footer_rights">&copy; 2026 4U.IA.BR - Todos os direitos reservados</p>
     </footer>
 </body>
 </html>

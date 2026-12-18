@@ -8,7 +8,8 @@ if (isset($_GET['gdrive_id']) && !empty($_GET['gdrive_id'])) {
     curl_setopt($ch, CURLOPT_URL, $driveUrl);
     curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
     curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
-    curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+    curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, true);
+    curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 2);
     curl_setopt($ch, CURLOPT_USERAGENT, 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36');
     $pdfContent = curl_exec($ch);
     $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
@@ -16,7 +17,7 @@ if (isset($_GET['gdrive_id']) && !empty($_GET['gdrive_id'])) {
 
     if ($pdfContent && strlen($pdfContent) > 200) {
         header('Content-Type: application/pdf');
-        header('Access-Control-Allow-Origin: *');
+        $_fouruOrigin = $_SERVER['HTTP_ORIGIN'] ?? ''; if ($_fouruOrigin !== '' && (in_array($_fouruOrigin, ['https://4u.ia.br','https://www.4u.ia.br'], true) || str_starts_with($_fouruOrigin, 'chrome-extension://') || str_starts_with($_fouruOrigin, 'http://localhost') || str_starts_with($_fouruOrigin, 'http://127.0.0.1'))) { header('Access-Control-Allow-Origin: ' . $_fouruOrigin); header('Vary: Origin'); }
         echo $pdfContent;
         exit;
     } else {
@@ -34,9 +35,10 @@ $assetVersion = time();
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <title>Free PDF — Studio de Edição e Assinatura Digital</title>
-    <meta name="description" content="Free PDF Web App — Suíte oficial de edição, assinatura digital, marca d'água e manipulação nativa de PDF.">
-    <link rel="icon" type="image/svg+xml" href="favicon.svg">
+    <title>Free PDF — Studio de Edição e Assinatura Visual</title>
+    <meta name="description" content="Free PDF Web App — Edição visual, assinatura por imagem, marca d'água e manipulação de PDF no navegador.">
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png?v=20261120-2">
+    <link rel="icon" type="image/x-icon" href="/favicon.ico?v=20261120-2">
     <link rel="manifest" href="manifest.json">
     <script>window.tailwind = { config: { corePlugins: { preflight: true } } };</script>
     <script src="https://cdn.tailwindcss.com"></script>
@@ -47,6 +49,20 @@ $assetVersion = time();
     <!-- PDF-Lib Engine & PDF.js da Mozilla -->
     <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+
+    <!-- FontAwesome Oficial -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <!-- Google Identity Services (OAuth 2.0 Oficial 4U) -->
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
+    <!-- Módulo de Autenticação Google & Gestão de Créditos 4U -->
+    <script src="js/google-auth.js?v=<?= $assetVersion ?>"></script>
+    <script src="../js/office-cloud.js?v=<?= $assetVersion ?>"></script>
+    <script src="../word/js/docx.umd.js?v=<?= $assetVersion ?>"></script>
+    <script src="js/pdf-toolkit.js?v=<?= $assetVersion ?>"></script>
+    <!-- Módulo Assistente de IA do PDF -->
+    <script src="../js/office-local-ai-core.js?v=<?= $assetVersion ?>"></script>
+    <script src="js/pdf-local-ai.js?v=<?= $assetVersion ?>"></script>
+    <script src="js/pdf-ai-assistant.js?v=<?= $assetVersion ?>"></script>
 
     <style>
         * { box-sizing: border-box !important; }
@@ -83,18 +99,17 @@ $assetVersion = time();
 
         /* Canvas & PDF Placement Layer */
         .pdf-page-container { position: relative; display: inline-block; margin-bottom: 24px; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.7); border-radius: 4px; overflow: hidden; background: white; transition: filter 0.3s ease; }
-        .pdf-text-layer { position: absolute; left: 0; top: 0; right: 0; bottom: 0; overflow: hidden; pointer-events: auto; }
-        .pdf-drawing-canvas { position: absolute; left: 0; top: 0; right: 0; bottom: 0; z-index: 25; pointer-events: auto; cursor: crosshair; }
+        .pdf-text-layer { position: absolute; left: 0; top: 0; right: 0; bottom: 0; overflow: hidden; pointer-events: none; }
+        .pdf-drawing-canvas { position: absolute; left: 0; top: 0; right: 0; bottom: 0; z-index: 20; pointer-events: none; }
 
         .pdf-text-item {
             position: absolute;
             color: transparent;
-            cursor: text;
+            cursor: default;
             white-space: pre;
             transform-origin: 0% 0%;
             border-radius: 2px;
         }
-        .pdf-text-item:hover { outline: 1px dashed #2563eb; background: rgba(37, 99, 235, 0.15); }
         
         /* EDICAO ATIVA (ENQUANTO DIGITA) */
         .pdf-text-item.editing {
@@ -125,17 +140,42 @@ $assetVersion = time();
             border-radius: 2px;
         }
 
-        /* RESULTADO DA PESQUISA (SEARCH HIGHLIGHT) */
+        /* CAMADA E RETÂNGULOS DE DESTAQUE DA PESQUISA (EXATO E SUB-PIXEL) */
+        .pdf-search-layer {
+            position: absolute;
+            left: 0;
+            top: 0;
+            right: 0;
+            bottom: 0;
+            pointer-events: none;
+            z-index: 25;
+            overflow: hidden;
+        }
+
+        .pdf-search-highlight-box {
+            position: absolute;
+            pointer-events: none;
+            background: rgba(244, 63, 94, 0.42);
+            outline: 2px solid rgba(244, 63, 94, 0.90);
+            outline-offset: 1px;
+            border-radius: 3px;
+            box-shadow: 0 0 8px rgba(244, 63, 94, 0.40);
+            transition: background 0.15s ease, outline-color 0.15s ease, box-shadow 0.15s ease;
+        }
+
+        .pdf-search-highlight-box.current-match {
+            background: rgba(244, 63, 94, 0.72) !important;
+            outline: 2px solid #e11d48 !important;
+            box-shadow: 0 0 14px rgba(225, 29, 72, 0.85) !important;
+        }
+
         .pdf-text-item.search-match {
-            background: rgba(236, 72, 153, 0.6) !important;
-            color: #ffffff !important;
+            background: rgba(244, 63, 94, 0.40) !important;
+            color: transparent !important;
+            outline: 2px solid rgba(244, 63, 94, 0.85) !important;
+            outline-offset: 1px;
             z-index: 48 !important;
             border-radius: 2px;
-            animation: pulseSearch 1.5s infinite;
-        }
-        @keyframes pulseSearch {
-            0%, 100% { transform: scale(1); }
-            50% { transform: scale(1.05); }
         }
 
         /* CAIXA DE TEXTO LIVRE INSERIDA NA PÁGINA (T+) */
@@ -240,8 +280,86 @@ $assetVersion = time();
             box-shadow: 0 10px 15px -3px rgba(0,0,0,0.5);
         }
 
+        /* Ocultação de barra de rolagem horizontal indesejada */
+        .no-scrollbar {
+            -ms-overflow-style: none !important;
+            scrollbar-width: none !important;
+        }
+        .no-scrollbar::-webkit-scrollbar {
+            display: none !important;
+            width: 0 !important;
+            height: 0 !important;
+        }
+
         .pan-grab { cursor: grab !important; }
         .pan-grabbing { cursor: grabbing !important; }
+
+        /* MODOS DE INTERAÇÃO DO WORKSPACE */
+        #pdfWorkspaceCanvas.mode-pan {
+            cursor: grab !important;
+        }
+        #pdfWorkspaceCanvas.mode-pan.pan-grabbing,
+        #pdfWorkspaceCanvas.mode-pan.pan-grabbing * {
+            cursor: grabbing !important;
+            user-select: none !important;
+        }
+        #pdfWorkspaceCanvas.mode-pan .pdf-page-container {
+            cursor: grab !important;
+        }
+        #pdfWorkspaceCanvas.mode-pan .pdf-drawing-canvas {
+            pointer-events: none !important;
+            cursor: grab !important;
+        }
+        #pdfWorkspaceCanvas.mode-pan .pdf-text-layer {
+            pointer-events: none !important;
+            user-select: none !important;
+            cursor: grab !important;
+        }
+        #pdfWorkspaceCanvas.mode-pan .pdf-text-item {
+            pointer-events: none !important;
+            cursor: grab !important;
+        }
+
+        /* MODO EDITAR TEXTO NATIVO */
+        #pdfWorkspaceCanvas.mode-edit .pdf-drawing-canvas {
+            pointer-events: none !important;
+            z-index: 10 !important;
+        }
+        #pdfWorkspaceCanvas.mode-edit .pdf-text-layer {
+            pointer-events: auto !important;
+            z-index: 35 !important;
+        }
+        #pdfWorkspaceCanvas.mode-edit .pdf-text-item {
+            pointer-events: auto !important;
+            cursor: text !important;
+        }
+        #pdfWorkspaceCanvas.mode-edit .pdf-text-item:hover {
+            outline: 2px dashed #2563eb !important;
+            background: rgba(37, 99, 235, 0.22) !important;
+            cursor: text !important;
+        }
+
+        /* MODO MARCA-TEXTO TRANSPARENTE */
+        #pdfWorkspaceCanvas.mode-highlight .pdf-drawing-canvas {
+            pointer-events: auto !important;
+            z-index: 25 !important;
+            cursor: crosshair !important;
+        }
+        #pdfWorkspaceCanvas.mode-highlight .pdf-text-layer {
+            pointer-events: none !important;
+            z-index: 10 !important;
+        }
+
+        /* MODO DESENHO LIVRE E FORMAS GEOMÉTRICAS (LATERAL) */
+        #pdfWorkspaceCanvas.mode-draw .pdf-drawing-canvas {
+            pointer-events: auto !important;
+            z-index: 25 !important;
+            cursor: crosshair !important;
+        }
+        #pdfWorkspaceCanvas.mode-draw .pdf-text-layer {
+            pointer-events: none !important;
+            z-index: 10 !important;
+        }
 
         /* RECOLHIMENTO DA BARRA LATERAL (SIDEBAR COLLAPSED) */
         .sidebar-collapsed { width: 4.5rem !important; }
@@ -301,6 +419,12 @@ $assetVersion = time();
                     </div>
                 </div>
 
+                <!-- Botão Voltar ao OfficeClone® no Menu Lateral -->
+                <a href="../index.php" title="Voltar ao OfficeClone®" class="w-full flex items-center gap-2 px-3 py-2 bg-blue-600/20 hover:bg-blue-600 border border-blue-500/40 text-blue-300 hover:text-white rounded-xl font-bold text-xs transition-all shadow-sm sidebar-icon-only">
+                    <span class="text-sm">←</span>
+                    <span class="sidebar-text">OfficeClone®</span>
+                </a>
+
                 <!-- Navigation Items BILINGUE -->
                 <div class="space-y-1">
                     <button onclick="toggleSearchInput()" title="Pesquisar" class="w-full flex items-center gap-2.5 px-3 py-2 text-gray-300 hover:bg-gray-800/80 rounded-xl text-left font-medium transition-all sidebar-icon-only">
@@ -313,13 +437,16 @@ $assetVersion = time();
                     <button onclick="openGoogleDriveImportModal()" title="Google Drive" class="w-full flex items-center gap-2.5 px-3 py-2 text-gray-300 hover:bg-gray-800/80 rounded-xl text-left font-medium transition-all sidebar-icon-only">
                         <span class="text-base">☁️</span> <span class="sidebar-text">Google Drive</span>
                     </button>
+                    <button onclick="PdfAiAssistant.openModal()" title="Assistente IA (Resumir, Perguntar, Explicar)" class="w-full flex items-center gap-2.5 px-3 py-2 text-purple-300 hover:text-white bg-purple-900/25 hover:bg-purple-800/40 border border-purple-500/30 rounded-xl text-left font-semibold transition-all sidebar-icon-only">
+                        <span class="text-base">✨</span> <span class="sidebar-text" data-i18n="aiAssistant">Assistente IA</span>
+                    </button>
                 </div>
 
                 <!-- BARRINHA DE EDIÇÃO LATERAL DA IMAGEM DO USUÁRIO (RABISCO, RETA, SETA, QUADRADO, MARCA-TEXTO TRANSPARENTE MULTIPLY, 4 CORES PRIMÁRIAS, DESFAZER) -->
                 <div class="pt-2">
                     <div class="sidebar-drawing-toolbar relative">
                         <!-- 1. RABISCO LIVRE (PEN) -->
-                        <button onclick="setSideDrawTool('draw-free')" id="sidetool-draw-free" class="side-tool-btn active" title="Rabisco Livre">✏️</button>
+                        <button onclick="setSideDrawTool('draw-free')" id="sidetool-draw-free" class="side-tool-btn" title="Rabisco Livre">✏️</button>
                         <!-- 2. RETA -->
                         <button onclick="setSideDrawTool('draw-line')" id="sidetool-draw-line" class="side-tool-btn" title="Reta">📏</button>
                         <!-- 3. SETA -->
@@ -363,11 +490,11 @@ $assetVersion = time();
             <div class="pt-3 border-t border-gray-800/80 flex flex-col gap-2 text-xs text-gray-400">
                 <!-- Links Institucionais Obrigatórios (Privacidade, Termos e Suporte) -->
                 <div class="flex items-center justify-between text-[11px] text-gray-400 sidebar-text px-1">
-                    <a href="privacidade.php" target="_blank" class="hover:text-blue-400 transition-colors">Privacidade</a>
+                    <a href="../privacidade.php" target="_blank" class="hover:text-blue-400 transition-colors" data-i18n="privacy">Privacidade</a>
                     <span>•</span>
-                    <a href="termos.php" target="_blank" class="hover:text-blue-400 transition-colors">Termos</a>
+                    <a href="../termos.php" target="_blank" class="hover:text-blue-400 transition-colors" data-i18n="terms">Termos</a>
                     <span>•</span>
-                    <a href="suporte.php" target="_blank" class="hover:text-blue-400 transition-colors">Suporte</a>
+                    <a href="../suporte.php" target="_blank" class="hover:text-blue-400 transition-colors" data-i18n="support">Suporte</a>
                 </div>
                 <div class="flex items-center justify-between text-xs pt-1">
                     <div class="flex items-center gap-2">
@@ -382,31 +509,42 @@ $assetVersion = time();
         <main class="flex-1 flex flex-col overflow-hidden relative">
 
             <!-- Stirling Top Header & Canvas Toolbar -->
-            <header class="stirling-header px-4 h-14 flex items-center justify-between text-xs select-none gap-3 z-30">
+            <header class="stirling-header px-3 h-14 flex items-center justify-between text-xs select-none gap-2 z-30">
                 
-                <!-- Left Navigation, Language Switcher & Search Box -->
-                <div class="flex items-center gap-2">
-                    <a href="../index.php" class="px-3 py-1.5 bg-blue-600/20 hover:bg-blue-600 border border-blue-500/40 text-blue-400 hover:text-white font-bold text-xs rounded-lg shadow-md flex items-center gap-1.5 transition-all mr-2">
-                        ← FreeOffice
+                <!-- Left Navigation, Language Switcher & Brand -->
+                <div class="flex items-center gap-1.5 flex-shrink-0">
+                    <a href="../index.php" title="Voltar ao OfficeClone®" class="px-2.5 py-1.5 bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs rounded-lg shadow-md flex items-center gap-1.5 transition-all mr-1 border border-blue-400/30">
+                        <span>←</span> <span>OfficeClone®</span>
                     </a>
-                    <span class="text-gray-700 font-bold mr-1">|</span>
-                    <button class="px-3.5 py-1.5 bg-blue-600 text-white font-bold rounded-lg shadow-sm" data-i18n="viewer">Visualizador</button>
+                    <button class="hidden sm:inline-block px-2.5 py-1.5 bg-blue-600 text-white font-bold rounded-lg shadow-sm" data-i18n="viewer">Visualizador</button>
 
-                    <!-- SELETOR DE IDIOMA BILINGUË (PT / EN) -->
-                    <button onclick="toggleAppLanguage()" id="langToggleBtn" class="px-2.5 py-1 bg-gray-900 border border-gray-700 hover:border-blue-500 text-white font-bold rounded-lg shadow-md flex items-center gap-1.5 transition-all" title="Alternar Idioma / Switch Language">
-                        <span>🇧🇷</span> <span>PT</span>
-                    </button>
+                    <!-- Seletor de Dois Botões de Idioma (PT e EN) Lado a Lado -->
+                    <div class="inline-flex items-center p-0.5 rounded-xl bg-gray-900/90 border border-gray-700/80 shadow-inner">
+                        <button id="btnLangPt" onclick="setAppLanguage('pt')" 
+                                class="px-2.5 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1 cursor-pointer" 
+                                title="Mudar para Português">
+                            <span>🇧🇷</span> <span>PT</span>
+                        </button>
+                        <button id="btnLangEn" onclick="setAppLanguage('en')" 
+                                class="px-2.5 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1 cursor-pointer" 
+                                title="Switch to English">
+                            <span>🇺🇸</span> <span>EN</span>
+                        </button>
+                    </div>
 
                     <!-- BARRA DE PESQUISA REAL INTEGRADA (SEARCH) -->
-                    <div id="topSearchContainer" class="hidden items-center bg-gray-900 border border-blue-500/60 rounded-lg px-2 py-1 gap-1.5 shadow-lg">
-                        <span class="text-xs">🔍</span>
-                        <input type="text" id="pdfSearchInput" oninput="searchInPdfDocument(this.value)" placeholder="Pesquisar texto no PDF..." data-i18n-ph="searchPlaceholder" class="bg-transparent text-white text-xs focus:outline-none w-44">
-                        <button onclick="toggleSearchInput()" class="text-gray-400 hover:text-white text-xs font-bold px-1">✕</button>
+                    <div id="topSearchContainer" class="hidden items-center bg-gray-900 border border-blue-500/60 rounded-lg px-2 py-1 gap-1 shadow-lg">
+                        <span class="text-xs text-blue-400">🔍</span>
+                        <input type="text" id="pdfSearchInput" oninput="searchInPdfDocument(this.value)" placeholder="Pesquisar texto no PDF..." data-i18n-ph="searchPlaceholder" class="bg-transparent text-white text-xs focus:outline-none w-36">
+                        <span id="pdfSearchCount" class="text-[11px] text-gray-400 font-mono select-none px-1"></span>
+                        <button onclick="prevSearchMatch()" title="Anterior (Shift+Enter)" class="text-gray-400 hover:text-white text-xs px-1">▲</button>
+                        <button onclick="nextSearchMatch()" title="Próximo (Enter)" class="text-gray-400 hover:text-white text-xs px-1">▼</button>
+                        <button onclick="toggleSearchInput()" title="Fechar (Esc)" class="text-gray-400 hover:text-white text-xs font-bold px-1 ml-0.5">✕</button>
                     </div>
                 </div>
 
                 <!-- Center Canvas Toolbar -->
-                <div class="flex items-center gap-1 bg-gray-900/90 border border-gray-800 p-1 rounded-xl shadow-xl">
+                <div class="flex items-center gap-1 bg-gray-900/90 border border-gray-800 p-1 rounded-xl shadow-xl overflow-x-auto max-w-full flex-shrink no-scrollbar">
                     <button title="Pan Tool (Arraste o documento)" onclick="activateTool('pan')" id="tool-pan" class="stirling-tool-btn active">✋ <span data-i18n="hand">Hand</span></button>
                     <button title="Editar Texto Nativo" onclick="activateTool('edit')" id="tool-edit" class="stirling-tool-btn">✏️ <span data-i18n="edit">Edit</span></button>
                     <button title="Rotate Page" onclick="rotateCurrentPdfPage()" class="stirling-tool-btn">🔄 <span data-i18n="rotate">Rotate</span></button>
@@ -417,7 +555,7 @@ $assetVersion = time();
                     <span class="w-px h-5 bg-gray-800 mx-0.5"></span>
 
                     <!-- ASSINATURA DIGITAL (SIGN) -->
-                    <button title="Assinatura Digital (Sign)" onclick="openRightSignPanel()" id="tool-sign" class="stirling-tool-btn bg-blue-600/20 text-blue-400 hover:bg-blue-600 hover:text-white border border-blue-500/30">
+                    <button title="Assinatura Visual por Imagem (não criptográfica)" onclick="openRightSignPanel()" id="tool-sign" class="stirling-tool-btn bg-blue-600/20 text-blue-400 hover:bg-blue-600 hover:text-white border border-blue-500/30">
                         🖊️ <span data-i18n="sign">Sign</span>
                     </button>
                     
@@ -427,13 +565,25 @@ $assetVersion = time();
                     </button>
                 </div>
 
-                <!-- Right Action Buttons -->
-                <div class="flex items-center gap-2.5">
-                    <button title="Pesquisar no PDF" onclick="toggleSearchInput()" class="stirling-tool-btn">🔍 <span data-i18n="search">Search</span></button>
-                    <button title="Print" onclick="window.print()" class="stirling-tool-btn">🖨️ <span data-i18n="print">Print</span></button>
-                    <button title="Download PDF" onclick="downloadModifiedNativePdf()" class="text-white font-extrabold bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 px-4 py-2 rounded-xl shadow-lg flex items-center gap-1.5 transition-all text-xs border border-blue-400/30">
-                        📥 <span data-i18n="downloadPdf">Download PDF</span>
+                <!-- Right Action Buttons & Google Auth (SEMPRE VISÍVEIS) -->
+                <div class="flex items-center gap-1.5 flex-shrink-0">
+                    <button title="Pesquisar no PDF" onclick="toggleSearchInput()" class="hidden lg:flex stirling-tool-btn">🔍 <span data-i18n="search">Search</span></button>
+                    <button title="Print" onclick="window.print()" class="hidden md:flex stirling-tool-btn">🖨️ <span data-i18n="print">Print</span></button>
+                    <button title="Ferramentas PDF Pro (Mesclar, Dividir, Comprimir, AcroForm, Converter)" onclick="PdfToolkit.openModal('merge')" class="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-emerald-300 font-bold rounded-xl border border-emerald-500/40 flex items-center gap-1.5 text-xs flex-shrink-0 cursor-pointer">
+                        <span>🛠️</span> <span class="hidden sm:inline">Toolkit Pro</span>
                     </button>
+                    <button title="OfficeCloud" onclick="PdfToolkit.openCloudManager()" class="px-2.5 py-1.5 bg-sky-700 hover:bg-sky-600 text-white font-bold rounded-xl flex items-center gap-1 text-xs flex-shrink-0 cursor-pointer">
+                        <i class="fa-solid fa-cloud"></i> <span class="hidden lg:inline">Nuvem</span>
+                    </button>
+                    <!-- BOTÃO ASSISTENTE IA (DESTAQUE NO CABEÇALHO) -->
+                    <button title="Assistente de Inteligência Artificial do PDF" onclick="PdfAiAssistant.openModal()" class="px-3 py-1.5 bg-gradient-to-r from-purple-600 via-indigo-600 to-blue-600 hover:from-purple-500 hover:to-blue-500 text-white font-bold rounded-xl shadow-lg flex items-center gap-1.5 transition-all text-xs border border-purple-400/40 flex-shrink-0 cursor-pointer">
+                        <i class="fa-solid fa-wand-magic-sparkles text-amber-300"></i> <span data-i18n="aiAssistant">Assistente IA</span>
+                    </button>
+                    <button title="Download PDF" onclick="downloadModifiedNativePdf()" class="text-white font-extrabold bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 px-3 py-1.5 rounded-xl shadow-lg flex items-center gap-1.5 transition-all text-xs border border-blue-400/30 flex-shrink-0">
+                        📥 <span class="hidden sm:inline" data-i18n="downloadPdf">Download PDF</span><span class="sm:hidden">PDF</span>
+                    </button>
+                    <!-- Google OAuth & 4U Credits Container (DESTAQUE PERMANENTE) -->
+                    <div id="googleAuthContainer" class="flex items-center ml-1 flex-shrink-0"></div>
                 </div>
             </header>
 
@@ -444,11 +594,16 @@ $assetVersion = time();
                     <div id="pdfPlaceholder" class="text-center py-24 text-gray-400 select-none">
                         <div class="text-6xl mb-4">📄</div>
                         <h2 class="text-2xl font-bold text-white mb-2" data-i18n="placeholderTitle">Free PDF Studio</h2>
-                        <p class="text-sm text-gray-400 max-w-md mx-auto mb-6" data-i18n="placeholderDesc">Carregue um arquivo PDF para utilizar todas as ferramentas de assinatura digital, edição de texto e conversão!</p>
-                        <label class="px-5 py-2.5 bg-blue-600 hover:bg-blue-500 text-white font-bold rounded-xl cursor-pointer shadow-xl inline-block">
-                            📂 <span data-i18n="openFromCompBtn">Open from computer</span>
-                            <input type="file" accept=".pdf,.txt" multiple class="hidden" onchange="handleNativePdfUpload(event)">
-                        </label>
+                        <p class="text-sm text-gray-400 max-w-md mx-auto mb-6" data-i18n="placeholderDesc">Carregue um arquivo PDF para utilizar as ferramentas de assinatura visual por imagem, edição de texto e conversão!</p>
+                        <div class="flex items-center justify-center gap-3 flex-wrap">
+                            <label class="px-5 py-2.5 bg-blue-600 hover:bg-blue-500 text-white font-bold rounded-xl cursor-pointer shadow-xl inline-flex items-center gap-2">
+                                📂 <span data-i18n="openFromCompBtn">Open from computer</span>
+                                <input type="file" accept=".pdf,.txt" multiple class="hidden" onchange="handleNativePdfUpload(event)">
+                            </label>
+                            <button onclick="PdfAiAssistant.openModal()" class="px-5 py-2.5 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-bold rounded-xl shadow-xl inline-flex items-center gap-2 cursor-pointer border border-purple-400/40">
+                                ✨ <span data-i18n="aiAssistantPrompt">Resumir & Analisar c/ IA</span>
+                            </button>
+                        </div>
                     </div>
                 </div>
 
@@ -475,14 +630,19 @@ $assetVersion = time();
                 </div>
             </div>
 
+            <!-- Floating AI Assistant Button (FAB) -->
+            <button onclick="PdfAiAssistant.openModal()" title="Assistente IA do PDF" class="fixed bottom-6 right-6 z-40 bg-gradient-to-r from-purple-600 via-indigo-600 to-blue-600 hover:from-purple-500 hover:to-blue-500 text-white font-bold px-4 py-3 rounded-full shadow-2xl flex items-center gap-2.5 border border-purple-300/40 hover:scale-105 transition-all text-xs sm:text-sm cursor-pointer">
+                <i class="fa-solid fa-wand-magic-sparkles text-amber-300 text-base"></i>
+                <span class="font-bold" data-i18n="aiAssistant">Assistente IA</span>
+            </button>
         </main>
 
         <!-- 3. RIGHT SIDEBAR (SIGN & CONFIGURE SIGNATURE PANEL) -->
-        <aside id="rightSignPanel" class="w-80 stirling-right-panel flex flex-col p-4 text-xs select-none">
+        <aside id="rightSignPanel" class="hidden w-80 stirling-right-panel flex flex-col p-4 text-xs select-none">
             <!-- Header -->
             <div class="flex justify-between items-center pb-3 border-b border-gray-800 mb-4">
                 <h3 class="font-extrabold text-sm text-white flex items-center gap-2">
-                    <span>🖊️</span> <span data-i18n="signPanelTitle">Sign &amp; Assinatura Digital</span>
+                    <span>🖊️</span> <span data-i18n="signPanelTitle">Assinatura Visual (Imagem)</span>
                 </h3>
                 <div class="flex items-center gap-2">
                     <button onclick="showToast('🔍 Buscar assinaturas')" class="text-gray-400 hover:text-white">🔍</button>
@@ -635,17 +795,34 @@ $assetVersion = time();
             }
         }
 
-        /* LÓGICA DA BARRINHA DE EDIÇÃO LATERAL SOLICITADA */
-        let sideActiveDrawTool = 'draw-free'; // Default: Rabisco Livre
-        let sideActiveDrawColor = '#ef4444'; // Default: Vermelho
-        let sideDrawHistoryStack = {}; // Armazena o historico de traços por pagina para desfazer passo a passo
+        /* LÓGICA DA BARRINHA DE EDIÇÃO LATERAL */
+        let sideActiveDrawTool = 'none'; // Padrão 'none' para que a ferramenta Mão / Pan tenha prioridade inicial
+        let sideActiveDrawColor = '#ef4444'; // Cor padrão de desenho
+        let sideDrawHistoryStack = {}; // Armazena o histórico de traços por página para desfazer passo a passo
 
         function setSideDrawTool(tool) {
             sideActiveDrawTool = tool;
             activeTool = tool;
+
+            // Atualiza botões da lateral
             document.querySelectorAll('.side-tool-btn').forEach(b => b.classList.remove('active'));
             const activeBtn = document.getElementById('sidetool-' + tool);
             if (activeBtn) activeBtn.classList.add('active');
+
+            // Desativa botões conflitantes do topo
+            document.querySelectorAll('.stirling-tool-btn').forEach(b => b.classList.remove('active'));
+
+            if (tool === 'draw-highlight') {
+                const topHl = document.getElementById('tool-highlight');
+                if (topHl) topHl.classList.add('active');
+                sideActiveDrawColor = '#eab308';
+                const indicator = document.getElementById('sideActiveColorIndicator');
+                if (indicator) indicator.style.backgroundColor = '#eab308';
+            }
+
+            if (typeof updateToolModeUI === 'function') {
+                updateToolModeUI();
+            }
 
             const toolNames = {
                 'draw-free': 'Rabisco Livre ✏️',
@@ -703,7 +880,7 @@ $assetVersion = time();
         });
 
         /* DICIONÁRIO E MOTOR DE IDIOMAS BILINGUE (PT / EN) */
-        let currentLang = localStorage.getItem('freepdf_lang') || 'pt';
+        let currentLang = localStorage.getItem('freepdf_lang') || localStorage.getItem('officeclone_lang') || 'pt';
 
         const i18nDict = {
             pt: {
@@ -722,14 +899,14 @@ $assetVersion = time();
                 print: "Imprimir",
                 downloadPdf: "Download PDF",
                 placeholderTitle: "Free PDF Studio",
-                placeholderDesc: "Carregue um arquivo PDF para utilizar todas as ferramentas de assinatura digital, edição de texto e conversão!",
+                placeholderDesc: "Carregue um arquivo PDF para utilizar as ferramentas de assinatura visual por imagem, edição de texto e conversão!",
                 openFromCompBtn: "Abrir do computador",
                 searchPlaceholder: "Pesquisar texto no PDF...",
                 gdriveTitle: "Importar PDF do Google Drive",
                 gdriveDesc: "Cole o link público de compartilhamento do arquivo PDF no Google Drive:",
                 cancel: "Cancelar",
                 loadFromDrive: "Carregar do Drive",
-                signPanelTitle: "Assinatura Digital",
+                signPanelTitle: "Assinatura Visual (Imagem)",
                 configureSignature: "Configurar Assinatura",
                 chooseSigType: "Escolha como deseja criar a assinatura",
                 drawSig: "Desenhe sua assinatura",
@@ -742,7 +919,12 @@ $assetVersion = time();
                 positionSig: "Posicione a assinatura no PDF",
                 undo: "Desfazer",
                 redo: "Refazer",
-                resumePlacement: "Continuar Posicionamento"
+                resumePlacement: "Continuar Posicionamento",
+                aiAssistant: "Assistente IA",
+                aiAssistantPrompt: "Resumir & Analisar c/ IA",
+                privacy: "Privacidade",
+                terms: "Termos",
+                support: "Suporte"
             },
             en: {
                 viewer: "Viewer",
@@ -767,7 +949,7 @@ $assetVersion = time();
                 gdriveDesc: "Paste the public sharing link of the PDF file from Google Drive:",
                 cancel: "Cancel",
                 loadFromDrive: "Load from Drive",
-                signPanelTitle: "Digital Signature",
+                signPanelTitle: "Visual Signature (Image)",
                 configureSignature: "Configure Signature",
                 chooseSigType: "Choose how you want to create the signature",
                 drawSig: "Draw your signature",
@@ -780,21 +962,40 @@ $assetVersion = time();
                 positionSig: "Position the signature on your PDF",
                 undo: "Undo",
                 redo: "Redo",
-                resumePlacement: "Resume Placement"
+                resumePlacement: "Resume Placement",
+                aiAssistant: "AI Assistant",
+                aiAssistantPrompt: "Summarize & Analyze w/ AI",
+                privacy: "Privacy",
+                terms: "Terms",
+                support: "Support"
             }
         };
 
-        function toggleAppLanguage() {
-            currentLang = currentLang === 'pt' ? 'en' : 'pt';
+        function setAppLanguage(lang) {
+            currentLang = (lang === 'en') ? 'en' : 'pt';
             localStorage.setItem('freepdf_lang', currentLang);
+            localStorage.setItem('officeclone_lang', currentLang);
             applyLanguageTranslations();
         }
 
-        function applyLanguageTranslations() {
+        function toggleAppLanguage() {
+            setAppLanguage(currentLang === 'pt' ? 'en' : 'pt');
+        }
+
+        function applyLanguageTranslations(showNotification = false) {
             const dict = i18nDict[currentLang];
-            const btn = document.getElementById('langToggleBtn');
-            if (btn) {
-                btn.innerHTML = currentLang === 'pt' ? '<span>🇧🇷</span> <span>PT</span>' : '<span>🇺🇸</span> <span>EN</span>';
+
+            // 1. Atualizar Botoes PT e EN Lado a Lado
+            const btnPt = document.getElementById('btnLangPt');
+            const btnEn = document.getElementById('btnLangEn');
+            if (btnPt && btnEn) {
+                if (currentLang === 'pt') {
+                    btnPt.className = "px-2.5 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1 cursor-pointer bg-blue-600 text-white shadow-md shadow-blue-500/30 border border-blue-400/40";
+                    btnEn.className = "px-2.5 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1 cursor-pointer text-gray-400 hover:text-white hover:bg-gray-800/80";
+                } else {
+                    btnPt.className = "px-2.5 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1 cursor-pointer text-gray-400 hover:text-white hover:bg-gray-800/80";
+                    btnEn.className = "px-2.5 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1 cursor-pointer bg-blue-600 text-white shadow-md shadow-blue-500/30 border border-blue-400/40";
+                }
             }
 
             document.querySelectorAll('[data-i18n]').forEach(el => {
@@ -807,10 +1008,17 @@ $assetVersion = time();
                 if (dict[key]) el.placeholder = dict[key];
             });
 
-            showToast(currentLang === 'pt' ? '🇧🇷 Idioma alterado para Português!' : '🇺🇸 Language changed to English!');
+            if (showNotification && typeof showToast === 'function') {
+                showToast(currentLang === 'pt' ? '🇧🇷 Idioma alterado para Português!' : '🇺🇸 Language changed to English!');
+            }
         }
 
-        document.addEventListener('DOMContentLoaded', applyLanguageTranslations);
+        document.addEventListener('DOMContentLoaded', () => {
+            applyLanguageTranslations(false);
+            if (window.GoogleAuth) GoogleAuth.init();
+            if (window.PdfAiAssistant) PdfAiAssistant.init();
+            if (typeof activateTool === 'function') activateTool('pan');
+        });
 
         /* GERENCIADOR DE MÚLTIPLOS DOCUMENTOS */
         let uploadedFilesList = [];
@@ -818,6 +1026,11 @@ $assetVersion = time();
 
         let currentPdfBytes = null;
         let loadedPdfDoc = null;
+        window.uploadedFilesList = uploadedFilesList;
+        window.activeFileIndex = activeFileIndex;
+        window.currentPdfBytes = null;
+        window.currentPdfDoc = null;
+        window.pdfViewer = null;
         let pdfEditedTextItems = [];
         let pdfUndoStack = [];
         let pdfRedoStack = [];
@@ -832,36 +1045,48 @@ $assetVersion = time();
         let isDarkModeActive = false;
         let isPageGridActive = false;
 
+        /* GERENCIADOR DE MODOS DE FERRAMENTA DO WORKSPACE */
+        function updateToolModeUI() {
+            const ws = document.getElementById('pdfWorkspaceCanvas');
+            if (!ws) return;
+            ws.classList.remove('mode-pan', 'mode-edit', 'mode-highlight', 'mode-draw');
+
+            if (activeTool === 'pan') {
+                ws.classList.add('mode-pan');
+            } else if (activeTool === 'edit') {
+                ws.classList.add('mode-edit');
+            } else if (activeTool === 'highlight' || sideActiveDrawTool === 'draw-highlight') {
+                ws.classList.add('mode-highlight');
+            } else if (sideActiveDrawTool && sideActiveDrawTool.startsWith('draw-')) {
+                ws.classList.add('mode-draw');
+            }
+        }
+
         /* PAN / HAND DRAG TOOL LOGIC */
         const workspace = document.getElementById('pdfWorkspaceCanvas');
         let isPanMouseDown = false;
-        let panStartX, panStartY, scrollLeftStart, scrollTopStart;
+        let panStartX = 0, panStartY = 0, scrollLeftStart = 0, scrollTopStart = 0;
 
         workspace.addEventListener('mousedown', (e) => {
             if (activeTool !== 'pan') return;
-            if (e.target.closest('.pdf-text-item') || e.target.closest('.signature-overlay-box') || e.target.closest('.pdf-custom-text-box')) return;
+            if (e.target.closest('.signature-overlay-box') || e.target.closest('.pdf-custom-text-box') || e.target.closest('button')) return;
             isPanMouseDown = true;
-            workspace.classList.remove('pan-grab');
             workspace.classList.add('pan-grabbing');
             panStartX = e.pageX - workspace.offsetLeft;
             panStartY = e.pageY - workspace.offsetTop;
             scrollLeftStart = workspace.scrollLeft;
             scrollTopStart = workspace.scrollTop;
+            e.preventDefault();
         });
 
-        workspace.addEventListener('mouseleave', () => {
-            isPanMouseDown = false;
-            workspace.classList.remove('pan-grabbing');
-            workspace.classList.add('pan-grab');
+        window.addEventListener('mouseup', () => {
+            if (isPanMouseDown) {
+                isPanMouseDown = false;
+                workspace.classList.remove('pan-grabbing');
+            }
         });
 
-        workspace.addEventListener('mouseup', () => {
-            isPanMouseDown = false;
-            workspace.classList.remove('pan-grabbing');
-            workspace.classList.add('pan-grab');
-        });
-
-        workspace.addEventListener('mousemove', (e) => {
+        window.addEventListener('mousemove', (e) => {
             if (!isPanMouseDown || activeTool !== 'pan') return;
             e.preventDefault();
             const x = e.pageX - workspace.offsetLeft;
@@ -872,43 +1097,263 @@ $assetVersion = time();
             workspace.scrollTop = scrollTopStart - walkY;
         });
 
-        /* FUNÇÃO DE PESQUISA REAL NO PDF (SEARCH FUNCIONAL) */
+        /* FUNÇÃO DE PESQUISA REAL NO PDF (SEARCH FUNCIONAL COM ALTA PRECISÃO DE SUBSTRING) */
+        let currentSearchQuery = '';
+        let currentSearchMatches = [];
+        let currentSearchMatchIndex = -1;
+
         function toggleSearchInput() {
             const container = document.getElementById('topSearchContainer');
             container.classList.toggle('hidden');
             container.classList.toggle('flex');
             if (!container.classList.contains('hidden')) {
-                document.getElementById('pdfSearchInput').focus();
+                const input = document.getElementById('pdfSearchInput');
+                input.focus();
+                input.select();
+                if (input.value && input.value.trim().length >= 2) {
+                    searchInPdfDocument(input.value, true);
+                }
             } else {
                 clearSearchMatches();
             }
         }
 
-        function searchInPdfDocument(query) {
-            clearSearchMatches();
-            if (!query || query.trim().length < 2) return;
+        function clearSearchMatches() {
+            document.querySelectorAll('.pdf-search-layer').forEach(layer => {
+                layer.innerHTML = '';
+            });
+            document.querySelectorAll('.pdf-text-item.search-match').forEach(el => {
+                el.classList.remove('search-match');
+            });
+            currentSearchMatches = [];
+            currentSearchMatchIndex = -1;
+            const countEl = document.getElementById('pdfSearchCount');
+            if (countEl) countEl.textContent = '';
+        }
 
-            const q = query.toLowerCase().trim();
-            const items = document.querySelectorAll('.pdf-text-item');
-            let matchCount = 0;
+        function highlightCurrentSearchMatch(shouldScroll = true) {
+            if (currentSearchMatches.length === 0) return;
 
-            items.forEach(item => {
-                if (item.textContent.toLowerCase().includes(q)) {
-                    item.classList.add('search-match');
-                    matchCount++;
+            currentSearchMatches.forEach((matchObj, i) => {
+                const el = matchObj.element;
+                const el2 = matchObj.secondElement;
+                const isCurrent = (i === currentSearchMatchIndex);
+
+                [el, el2].forEach(elem => {
+                    if (!elem) return;
+                    if (isCurrent) {
+                        elem.classList.add('current-match');
+                        elem.style.background = 'rgba(244, 63, 94, 0.72)';
+                        elem.style.outline = '2px solid #e11d48';
+                        elem.style.boxShadow = '0 0 14px rgba(225, 29, 72, 0.85)';
+                        elem.style.zIndex = '30';
+                    } else {
+                        elem.classList.remove('current-match');
+                        elem.style.background = 'rgba(244, 63, 94, 0.42)';
+                        elem.style.outline = '2px solid rgba(244, 63, 94, 0.90)';
+                        elem.style.boxShadow = '0 0 8px rgba(244, 63, 94, 0.40)';
+                        elem.style.zIndex = '25';
+                    }
+                });
+
+                if (isCurrent && shouldScroll && el) {
+                    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
                 }
             });
 
-            if (matchCount > 0) {
-                showToast(`🔍 ${matchCount} ocorrência(s) encontrada(s) para "${query}"!`);
-            } else {
-                showToast(`🔍 Nenhuma ocorrência encontrada para "${query}".`);
+            const countEl = document.getElementById('pdfSearchCount');
+            if (countEl && currentSearchMatches.length > 0) {
+                countEl.textContent = `${currentSearchMatchIndex + 1}/${currentSearchMatches.length}`;
             }
         }
 
-        function clearSearchMatches() {
-            document.querySelectorAll('.pdf-text-item.search-match').forEach(el => {
-                el.classList.remove('search-match');
+        function nextSearchMatch() {
+            if (currentSearchMatches.length === 0) return;
+            currentSearchMatchIndex = (currentSearchMatchIndex + 1) % currentSearchMatches.length;
+            highlightCurrentSearchMatch(true);
+        }
+
+        function prevSearchMatch() {
+            if (currentSearchMatches.length === 0) return;
+            currentSearchMatchIndex = (currentSearchMatchIndex - 1 + currentSearchMatches.length) % currentSearchMatches.length;
+            highlightCurrentSearchMatch(true);
+        }
+
+        function searchInPdfDocument(query, shouldScroll = true) {
+            clearSearchMatches();
+            if (!query || query.trim().length < 2) return;
+
+            const q = query.trim();
+            const qLower = q.toLowerCase();
+            currentSearchQuery = q;
+
+            const measureCanvas = document.createElement('canvas');
+            const measureCtx = measureCanvas.getContext('2d');
+
+            const textItems = Array.from(document.querySelectorAll('.pdf-text-item'));
+            if (!textItems.length) return;
+
+            textItems.forEach((item, itemIdx) => {
+                const text = item.textContent || item.dataset.str || '';
+                const textLower = text.toLowerCase();
+                const itemLeft = parseFloat(item.dataset.left || item.style.left || 0);
+                const itemTop = parseFloat(item.dataset.top || item.style.top || 0);
+                const fontHeight = parseFloat(item.dataset.fontSize || item.style.fontSize || 14);
+                const itemWidth = parseFloat(item.dataset.width || 0);
+
+                const pageContainer = item.closest('.pdf-page-container');
+                if (!pageContainer) return;
+
+                let searchLayer = pageContainer.querySelector('.pdf-search-layer');
+                if (!searchLayer) {
+                    searchLayer = document.createElement('div');
+                    searchLayer.className = 'pdf-search-layer';
+                    pageContainer.appendChild(searchLayer);
+                }
+
+                measureCtx.font = `${fontHeight}px sans-serif`;
+                const totalMeasuredWidth = measureCtx.measureText(text).width;
+                const scale = (totalMeasuredWidth > 0 && itemWidth > 0) ? (itemWidth / totalMeasuredWidth) : 1;
+
+                if (textLower.includes(qLower)) {
+                    let startIndex = 0;
+                    let matchIdx = -1;
+
+                    while ((matchIdx = textLower.indexOf(qLower, startIndex)) !== -1) {
+                        const prefix = text.substring(0, matchIdx);
+                        const matchedStr = text.substring(matchIdx, matchIdx + q.length);
+
+                        const prefixWidth = measureCtx.measureText(prefix).width * scale;
+                        const matchedWidth = measureCtx.measureText(matchedStr).width * scale;
+
+                        const rectLeft = itemLeft + prefixWidth - 1;
+                        const rectTop = itemTop - (fontHeight * 0.08);
+                        const rectWidth = Math.max(matchedWidth + 2, 6);
+                        const rectHeight = fontHeight * 1.16;
+
+                        const highlightBox = document.createElement('div');
+                        highlightBox.className = 'pdf-search-highlight-box';
+                        highlightBox.style.cssText = `
+                            position: absolute;
+                            left: ${rectLeft}px;
+                            top: ${rectTop}px;
+                            width: ${rectWidth}px;
+                            height: ${rectHeight}px;
+                        `;
+
+                        searchLayer.appendChild(highlightBox);
+                        currentSearchMatches.push({
+                            element: highlightBox,
+                            pageContainer: pageContainer
+                        });
+
+                        startIndex = matchIdx + q.length;
+                    }
+                } else if (itemIdx < textItems.length - 1) {
+                    // Verificação para termos que cruzam itens consecutivos na mesma linha
+                    const nextItem = textItems[itemIdx + 1];
+                    const nextContainer = nextItem.closest('.pdf-page-container');
+                    if (nextContainer === pageContainer) {
+                        const nextLeft = parseFloat(nextItem.dataset.left || nextItem.style.left || 0);
+                        const nextTop = parseFloat(nextItem.dataset.top || nextItem.style.top || 0);
+                        const nextFontHeight = parseFloat(nextItem.dataset.fontSize || nextItem.style.fontSize || 14);
+                        const nextWidth = parseFloat(nextItem.dataset.width || 0);
+
+                        if (Math.abs(itemTop - nextTop) < fontHeight * 0.5 && nextLeft >= itemLeft && (nextLeft - (itemLeft + itemWidth)) < fontHeight * 1.5) {
+                            const nextText = nextItem.textContent || nextItem.dataset.str || '';
+                            const combined = text + (nextLeft > itemLeft + itemWidth ? ' ' : '') + nextText;
+                            const combinedLower = combined.toLowerCase();
+                            const crossIdx = combinedLower.indexOf(qLower);
+
+                            if (crossIdx !== -1 && crossIdx < text.length && (crossIdx + q.length) > text.length) {
+                                const portionInFirst = text.length - crossIdx;
+                                const portionInSecond = q.length - portionInFirst;
+
+                                const prefix1 = text.substring(0, crossIdx);
+                                const match1 = text.substring(crossIdx);
+                                const p1Width = measureCtx.measureText(prefix1).width * scale;
+                                const m1Width = measureCtx.measureText(match1).width * scale;
+
+                                const box1 = document.createElement('div');
+                                box1.className = 'pdf-search-highlight-box';
+                                box1.style.cssText = `
+                                    position: absolute;
+                                    left: ${itemLeft + p1Width - 1}px;
+                                    top: ${itemTop - (fontHeight * 0.08)}px;
+                                    width: ${Math.max(m1Width + 2, 4)}px;
+                                    height: ${fontHeight * 1.16}px;
+                                `;
+                                searchLayer.appendChild(box1);
+
+                                measureCtx.font = `${nextFontHeight}px sans-serif`;
+                                const nextTotalWidth = measureCtx.measureText(nextText).width;
+                                const nextScale = (nextTotalWidth > 0 && nextWidth > 0) ? (nextWidth / nextTotalWidth) : 1;
+                                const match2 = nextText.substring(0, Math.min(portionInSecond, nextText.length));
+                                const m2Width = measureCtx.measureText(match2).width * nextScale;
+
+                                const box2 = document.createElement('div');
+                                box2.className = 'pdf-search-highlight-box';
+                                box2.style.cssText = `
+                                    position: absolute;
+                                    left: ${nextLeft - 1}px;
+                                    top: ${nextTop - (nextFontHeight * 0.08)}px;
+                                    width: ${Math.max(m2Width + 2, 4)}px;
+                                    height: ${nextFontHeight * 1.16}px;
+                                `;
+                                searchLayer.appendChild(box2);
+
+                                currentSearchMatches.push({
+                                    element: box1,
+                                    secondElement: box2,
+                                    pageContainer: pageContainer
+                                });
+                            }
+                        }
+                    }
+                }
+            });
+
+            const countEl = document.getElementById('pdfSearchCount');
+            if (currentSearchMatches.length > 0) {
+                currentSearchMatchIndex = 0;
+                highlightCurrentSearchMatch(shouldScroll);
+                showToast(`🔍 ${currentSearchMatches.length} ocorrência(s) encontrada(s) para "${q}"!`);
+            } else {
+                if (countEl) countEl.textContent = '0/0';
+                showToast(`🔍 Nenhuma ocorrência encontrada para "${q}".`);
+            }
+        }
+
+        // Suporte a teclado: Enter (próximo), Shift+Enter (anterior), Esc (fechar), Ctrl+F / Cmd+F (abrir busca)
+        document.addEventListener('keydown', (e) => {
+            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
+                e.preventDefault();
+                const container = document.getElementById('topSearchContainer');
+                if (container && container.classList.contains('hidden')) {
+                    toggleSearchInput();
+                } else {
+                    const input = document.getElementById('pdfSearchInput');
+                    if (input) { input.focus(); input.select(); }
+                }
+            } else if (e.key === 'Escape') {
+                const container = document.getElementById('topSearchContainer');
+                if (container && !container.classList.contains('hidden')) {
+                    toggleSearchInput();
+                }
+            }
+        });
+
+        const searchInputKeyEl = document.getElementById('pdfSearchInput');
+        if (searchInputKeyEl) {
+            searchInputKeyEl.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    if (e.shiftKey) {
+                        prevSearchMatch();
+                    } else {
+                        nextSearchMatch();
+                    }
+                }
             });
         }
 
@@ -1010,17 +1455,45 @@ $assetVersion = time();
 
         function activateTool(tool) {
             activeTool = tool;
+
+            // Atualiza botões superiores
             document.querySelectorAll('.stirling-tool-btn').forEach(b => b.classList.remove('active'));
             const btn = document.getElementById('tool-' + tool);
             if (btn) btn.classList.add('active');
 
+            // Limpa ativação dos botões da lateral
+            document.querySelectorAll('.side-tool-btn').forEach(b => b.classList.remove('active'));
+
             if (tool === 'pan') {
-                workspace.classList.add('pan-grab');
+                sideActiveDrawTool = 'none';
+            } else if (tool === 'edit') {
+                sideActiveDrawTool = 'none';
+            } else if (tool === 'highlight') {
+                sideActiveDrawTool = 'draw-highlight';
+                sideActiveDrawColor = '#eab308';
+                const sideHl = document.getElementById('sidetool-draw-highlight');
+                if (sideHl) sideHl.classList.add('active');
+                const indicator = document.getElementById('sideActiveColorIndicator');
+                if (indicator) indicator.style.backgroundColor = '#eab308';
             } else {
-                workspace.classList.remove('pan-grab', 'pan-grabbing');
+                sideActiveDrawTool = 'none';
             }
 
-            showToast(`Ferramenta selecionada: ${tool.toUpperCase()}`);
+            if (typeof updateToolModeUI === 'function') {
+                updateToolModeUI();
+            }
+
+            const toolLabels = {
+                'pan': 'Mão / Pan (Arraste o documento)',
+                'edit': 'Editar Texto Nativo (Clique em qualquer palavra)',
+                'highlight': 'Marca-Texto Amarelo (Arraste ou clique)',
+                'note': 'Nota Adesiva',
+                'stamp': 'Carimbo',
+                'sign': 'Assinatura',
+                'addtext': 'Inserir Texto'
+            };
+
+            showToast(`Ferramenta: ${toolLabels[tool] || tool.toUpperCase()}`);
         }
 
         function switchSigTab(tab) {
@@ -1195,7 +1668,7 @@ $assetVersion = time();
         function openRightSignPanel() {
             activateTool('sign');
             document.getElementById('rightSignPanel').classList.remove('hidden');
-            showToast('🖊️ Painel de Assinatura Digital aberto à direita!');
+            showToast('🖊️ Painel de Assinatura Visual (Imagem) aberto à direita!');
         }
 
         function closeRightSignPanel() {
@@ -1267,17 +1740,14 @@ $assetVersion = time();
                 localStorage.setItem('freepdf_saved_signatures', JSON.stringify(saved));
             }
 
-            const targetContainer = document.querySelector('.pdf-page-container');
+            const containers = document.querySelectorAll('.pdf-page-container');
+            const targetContainer = containers[Math.max(0, (pdfPageNum || 1) - 1)] || containers[0];
             if (!targetContainer) {
                 alert('Carregue um arquivo PDF primeiro!');
                 return;
             }
 
-            const oldBox = document.getElementById('activeSignatureOverlay');
-            if (oldBox) oldBox.remove();
-
             const sigBox = document.createElement('div');
-            sigBox.id = 'activeSignatureOverlay';
             sigBox.className = 'signature-overlay-box';
             sigBox.style.left = '200px';
             sigBox.style.top = '400px';
@@ -1288,18 +1758,50 @@ $assetVersion = time();
             img.src = signatureImageDataUrl;
             img.style.width = '100%';
             img.style.height = '100%';
+            img.style.objectFit = 'contain';
             img.style.pointerEvents = 'none';
 
             const actionBar = document.createElement('div');
             actionBar.className = 'signature-action-bar';
-            actionBar.innerHTML = `
-                <button onclick="document.getElementById('activeSignatureOverlay').remove()" title="Deletar" class="text-red-400 text-xs px-1">🗑️</button>
-            `;
+            const delBtn = document.createElement('button');
+            delBtn.type = 'button';
+            delBtn.title = 'Deletar';
+            delBtn.className = 'text-red-400 text-xs px-1';
+            delBtn.textContent = '🗑️';
+            delBtn.onclick = () => sigBox.remove();
+            actionBar.appendChild(delBtn);
 
             const handleTL = document.createElement('div'); handleTL.className = 'signature-handle handle-tl';
             const handleTR = document.createElement('div'); handleTR.className = 'signature-handle handle-tr';
             const handleBL = document.createElement('div'); handleBL.className = 'signature-handle handle-bl';
             const handleBR = document.createElement('div'); handleBR.className = 'signature-handle handle-br';
+
+            [handleTL, handleTR, handleBL, handleBR].forEach(h => {
+                h.onmousedown = (ev) => {
+                    ev.preventDefault();
+                    ev.stopPropagation();
+                    const startX = ev.clientX, startY = ev.clientY;
+                    const startW = sigBox.offsetWidth, startH = sigBox.offsetHeight;
+                    const startL = sigBox.offsetLeft, startT = sigBox.offsetTop;
+                    const isLeft = h.classList.contains('handle-tl') || h.classList.contains('handle-bl');
+                    const isTop = h.classList.contains('handle-tl') || h.classList.contains('handle-tr');
+                    const onMove = (mv) => {
+                        const dx = mv.clientX - startX, dy = mv.clientY - startY;
+                        const newW = Math.max(60, isLeft ? startW - dx : startW + dx);
+                        const newH = Math.max(30, isTop ? startH - dy : startH + dy);
+                        sigBox.style.width = newW + 'px';
+                        sigBox.style.height = newH + 'px';
+                        if (isLeft) sigBox.style.left = (startL + (startW - newW)) + 'px';
+                        if (isTop) sigBox.style.top = (startT + (startH - newH)) + 'px';
+                    };
+                    const onUp = () => {
+                        document.removeEventListener('mousemove', onMove);
+                        document.removeEventListener('mouseup', onUp);
+                    };
+                    document.addEventListener('mousemove', onMove);
+                    document.addEventListener('mouseup', onUp);
+                };
+            });
 
             sigBox.appendChild(img);
             sigBox.appendChild(actionBar);
@@ -1313,7 +1815,7 @@ $assetVersion = time();
 
             document.getElementById('placementStatusBadge').textContent = 'Placement active';
             document.getElementById('placementStatusBadge').className = 'w-full py-2 bg-blue-950/80 border border-blue-700 text-blue-300 font-bold rounded-lg text-xs text-center';
-            showToast('✅ Assinatura posicionada no PDF e salva em Saved!');
+            showToast('✅ Assinatura visual (imagem) posicionada no PDF!');
         }
 
         function makeElementDraggable(elmnt) {
@@ -1353,9 +1855,29 @@ $assetVersion = time();
             if (!files.length) return;
 
             for (const file of files) {
-                const arrayBuf = await file.arrayBuffer();
+                let arrayBuf;
+                if (file.name.toLowerCase().endsWith('.txt') && typeof PDFLib !== 'undefined') {
+                    const text = await file.text();
+                    const pdfDoc = await PDFLib.PDFDocument.create();
+                    const font = await pdfDoc.embedFont(PDFLib.StandardFonts.Helvetica);
+                    let page = pdfDoc.addPage([595, 842]);
+                    let y = 790;
+                    const lines = text.split(/\r?\n/);
+                    for (const line of lines) {
+                        if (y < 50) {
+                            page = pdfDoc.addPage([595, 842]);
+                            y = 790;
+                        }
+                        page.drawText(line.slice(0, 95), { x: 48, y, size: 11, font, color: PDFLib.rgb(0.1, 0.1, 0.1) });
+                        y -= 16;
+                    }
+                    const u8 = await pdfDoc.save();
+                    arrayBuf = u8.buffer.slice(u8.byteOffset, u8.byteOffset + u8.byteLength);
+                } else {
+                    arrayBuf = await file.arrayBuffer();
+                }
                 uploadedFilesList.push({
-                    name: file.name,
+                    name: file.name.toLowerCase().endsWith('.txt') ? file.name.replace(/\.txt$/i, '.pdf') : file.name,
                     date: 'Today',
                     bytes: arrayBuf
                 });
@@ -1373,11 +1895,15 @@ $assetVersion = time();
                 activeFileIndex = -1;
                 currentPdfBytes = null;
                 loadedPdfDoc = null;
+                window.currentPdfDoc = null;
+                window.pdfViewer = null;
+                window.currentPdfBytes = null;
+                window.activeFileIndex = -1;
                 document.getElementById('pdfViewerCanvasContainer').innerHTML = `
                     <div id="pdfPlaceholder" class="text-center py-24 text-gray-400 select-none">
                         <div class="text-6xl mb-4">📄</div>
                         <h2 class="text-2xl font-bold text-white mb-2" data-i18n="placeholderTitle">Free PDF Studio</h2>
-                        <p class="text-sm text-gray-400 max-w-md mx-auto mb-6" data-i18n="placeholderDesc">Carregue um arquivo PDF para utilizar todas as ferramentas de assinatura digital, edição de texto e conversão!</p>
+                        <p class="text-sm text-gray-400 max-w-md mx-auto mb-6" data-i18n="placeholderDesc">Carregue um arquivo PDF para utilizar as ferramentas de assinatura visual por imagem, edição de texto e conversão!</p>
                         <label class="px-5 py-2.5 bg-blue-600 hover:bg-blue-500 text-white font-bold rounded-xl cursor-pointer shadow-xl inline-block">
                             📂 <span data-i18n="openFromCompBtn">Open from computer</span>
                             <input type="file" accept=".pdf,.txt" multiple class="hidden" onchange="handleNativePdfUpload(event)">
@@ -1408,6 +1934,7 @@ $assetVersion = time();
                 return;
             }
 
+            const escPdfHtml = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
             container.innerHTML = uploadedFilesList.map((file, idx) => {
                 const isActive = idx === activeFileIndex;
                 return `
@@ -1416,8 +1943,8 @@ $assetVersion = time();
                         ${isActive ? '✓' : '📄'}
                     </span>
                     <div class="truncate flex-1 sidebar-text">
-                        <div class="font-semibold text-xs truncate ${isActive ? 'text-white' : 'text-gray-300'}">${file.name}</div>
-                        <div class="text-[10px] text-gray-500">${file.date} - PDF</div>
+                        <div class="font-semibold text-xs truncate ${isActive ? 'text-white' : 'text-gray-300'}">${escPdfHtml(file.name)}</div>
+                        <div class="text-[10px] text-gray-500">${escPdfHtml(file.date)} - PDF</div>
                     </div>
                     ${isActive 
                         ? `<button onclick="event.stopPropagation(); removeFileFromList(${idx})" title="Fechar arquivo" class="text-xs text-red-400 hover:text-red-300 p-1 sidebar-text">🗑️</button>` 
@@ -1439,6 +1966,9 @@ $assetVersion = time();
 
             try {
                 currentPdfBytes = fileObj.bytes;
+                window.currentPdfBytes = currentPdfBytes;
+                window.uploadedFilesList = uploadedFilesList;
+                window.activeFileIndex = activeFileIndex;
                 loadedPdfDoc = await PDFLib.PDFDocument.load(currentPdfBytes.slice(0));
                 pdfEditedTextItems = [];
                 pdfTotalPages = loadedPdfDoc.getPageCount();
@@ -1493,6 +2023,8 @@ $assetVersion = time();
             container.innerHTML = `<div id="pdfPagesContainer" class="space-y-8 flex flex-col items-center w-full"></div>`;
 
             const pdfViewer = await pdfjsLib.getDocument({ data: currentPdfBytes.slice(0) }).promise;
+            window.currentPdfDoc = pdfViewer;
+            window.pdfViewer = pdfViewer;
             const pagesContainer = document.getElementById('pdfPagesContainer');
 
             document.getElementById('pdfPageIndicator').textContent = `${pdfPageNum} / ${pdfViewer.numPages}`;
@@ -1530,10 +2062,12 @@ $assetVersion = time();
                 let sStartX = 0, sStartY = 0;
                 let tempCanvasSnapshot = null;
                 let highlightPathPoints = [];
+                let hasMovedSignificantly = false;
 
                 drawCanvas.addEventListener('mousedown', (e) => {
-                    if (!sideActiveDrawTool.startsWith('draw-')) return;
+                    if (!sideActiveDrawTool || !sideActiveDrawTool.startsWith('draw-')) return;
                     isDrawingSideShape = true;
+                    hasMovedSignificantly = false;
                     sStartX = e.offsetX;
                     sStartY = e.offsetY;
 
@@ -1555,9 +2089,13 @@ $assetVersion = time();
                 });
 
                 drawCanvas.addEventListener('mousemove', (e) => {
-                    if (!isDrawingSideShape || !sideActiveDrawTool.startsWith('draw-')) return;
+                    if (!isDrawingSideShape || !sideActiveDrawTool || !sideActiveDrawTool.startsWith('draw-')) return;
                     const cX = e.offsetX;
                     const cY = e.offsetY;
+
+                    if (Math.abs(cX - sStartX) > 4 || Math.abs(cY - sStartY) > 4) {
+                        hasMovedSignificantly = true;
+                    }
 
                     if (sideActiveDrawTool === 'draw-highlight') {
                         highlightPathPoints.push({ x: cX, y: cY });
@@ -1568,8 +2106,8 @@ $assetVersion = time();
                         // Desenha o traço do Marca-Texto com transparência perfeita (Multiply + 0.40 Alpha)
                         drawCtx.save();
                         drawCtx.beginPath();
-                        drawCtx.strokeStyle = sideActiveDrawColor;
-                        drawCtx.lineWidth = 18;
+                        drawCtx.strokeStyle = sideActiveDrawColor || '#eab308';
+                        drawCtx.lineWidth = 20;
                         drawCtx.lineCap = 'round';
                         drawCtx.lineJoin = 'round';
                         drawCtx.globalAlpha = 0.40;
@@ -1606,27 +2144,43 @@ $assetVersion = time();
                     }
                 });
 
-                drawCanvas.addEventListener('mouseup', () => {
+                drawCanvas.addEventListener('mouseup', (e) => {
                     if (isDrawingSideShape) {
                         isDrawingSideShape = false;
                         drawCtx.globalAlpha = 1.0;
                         drawCtx.globalCompositeOperation = 'source-over';
 
+                        // Se foi apenas um clique rápido (< 5px) com Marca-Texto, verifica se clicou sobre uma palavra
+                        if (!hasMovedSignificantly && sideActiveDrawTool === 'draw-highlight') {
+                            drawCtx.putImageData(tempCanvasSnapshot, 0, 0); // Reverte o pontinho
+                            const elements = document.elementsFromPoint(e.clientX, e.clientY);
+                            const textItem = elements.find(el => el.classList && el.classList.contains('pdf-text-item'));
+                            if (textItem) {
+                                textItem.classList.toggle('highlighted');
+                                showToast('🔲 Palavra destacada com sucesso!');
+                                return;
+                            }
+                        }
+
                         // Salva o snapshot final no historico da pagina para desfazer passo a passo
                         if (!sideDrawHistoryStack[pageNum]) sideDrawHistoryStack[pageNum] = [];
                         sideDrawHistoryStack[pageNum].push(drawCtx.getImageData(0, 0, drawCanvas.width, drawCanvas.height));
 
-                        showToast('✍️ Marcação com transparência salva!');
+                        showToast('✍️ Marcação salva!');
                     }
                 });
 
                 drawCanvas.addEventListener('mouseleave', () => { isDrawingSideShape = false; });
+
+                const searchLayerDiv = document.createElement('div');
+                searchLayerDiv.className = 'pdf-search-layer';
 
                 const textLayerDiv = document.createElement('div');
                 textLayerDiv.className = 'pdf-text-layer';
 
                 pageCard.appendChild(canvas);
                 pageCard.appendChild(drawCanvas);
+                pageCard.appendChild(searchLayerDiv);
                 pageCard.appendChild(textLayerDiv);
                 pagesContainer.appendChild(pageCard);
 
@@ -1649,22 +2203,32 @@ $assetVersion = time();
                     const itemTop = tx[5] - fontHeight;
                     const itemWidth = item.width ? (item.width * viewport.scale) : (item.str.length * fontHeight * 0.5);
 
+                    textSpan.dataset.left = itemLeft;
+                    textSpan.dataset.top = itemTop;
+                    textSpan.dataset.width = itemWidth;
+                    textSpan.dataset.fontSize = fontHeight;
+                    textSpan.dataset.fontFamily = item.fontName || 'sans-serif';
+                    textSpan.dataset.str = item.str;
+
                     textSpan.style.left = `${itemLeft}px`;
                     textSpan.style.top = `${itemTop}px`;
                     textSpan.style.fontSize = `${fontHeight}px`;
                     textSpan.style.fontFamily = item.fontName || 'sans-serif';
 
-                    // DESTAQUE MARCA-TEXTO 100% LIMPO
+                    // DESTAQUE MARCA-TEXTO E EDIÇÃO NATIVA
                     textSpan.addEventListener('click', function(e) {
                         if (activeTool === 'highlight') {
                             e.stopPropagation();
                             this.classList.toggle('highlighted');
                             showToast('🔲 Marca-texto amarelo aplicado com nitidez perfeita!');
+                        } else if (activeTool === 'edit') {
+                            e.stopPropagation();
+                            this.focus();
                         }
                     });
 
                     textSpan.addEventListener('focus', function() {
-                        if (activeTool !== 'highlight') {
+                        if (activeTool === 'edit') {
                             this.classList.add('editing');
                         }
                     });
@@ -1714,6 +2278,14 @@ $assetVersion = time();
                 });
             }
 
+            if (typeof updateToolModeUI === 'function') {
+                updateToolModeUI();
+            }
+
+            if (currentSearchQuery && currentSearchQuery.length >= 2) {
+                searchInPdfDocument(currentSearchQuery, false);
+            }
+
             showToast('✅ Free PDF Studio Pronto!');
         }
 
@@ -1723,7 +2295,7 @@ $assetVersion = time();
         function prevPdfPage() { if (pdfPageNum > 1) { pdfPageNum--; renderPdfWorkspace(); } }
         function nextPdfPage() { if (pdfPageNum < pdfTotalPages) { pdfPageNum++; renderPdfWorkspace(); } }
 
-        /* DOWNLOAD NATIVO DE ALTA PRECISÃO QUE GRAVA 100% DAS EDICÕES, ANOTAÇÕES E MARCA-TEXTO TRANSPARENTE MULTIPLY */
+        /* DOWNLOAD VETORIAL COM PDF-LIB PRESERVANDO TEXTO, VETORES E ANOTAÇÕES SOBREPOSTAS */
         async function downloadModifiedNativePdf() {
             if (document.activeElement && document.activeElement.blur) {
                 document.activeElement.blur();
@@ -1736,9 +2308,14 @@ $assetVersion = time();
             }
 
             try {
-                showToast('💾 Gerando PDF final com 100% das alterações salvas...');
+                showToast('💾 Gerando PDF preservando texto e camadas vetoriais...');
 
-                const newPdfDoc = await PDFLib.PDFDocument.create();
+                const pdfDoc = (typeof currentPdfBytes !== 'undefined' && currentPdfBytes)
+                    ? await PDFLib.PDFDocument.load(currentPdfBytes.slice(0))
+                    : await PDFLib.PDFDocument.create();
+                const fontBold = await pdfDoc.embedFont(PDFLib.StandardFonts.HelveticaBold);
+                const fontReg = await pdfDoc.embedFont(PDFLib.StandardFonts.Helvetica);
+                const existingPages = pdfDoc.getPages();
 
                 for (let i = 0; i < pageContainers.length; i++) {
                     const container = pageContainers[i];
@@ -1746,132 +2323,204 @@ $assetVersion = time();
                     const drawCanvas = container.querySelector('.pdf-drawing-canvas');
                     if (!originalCanvas) continue;
 
-                    // Cria um canvas temporário para achatar todas as camadas visuais
-                    const exportCanvas = document.createElement('canvas');
-                    exportCanvas.width = originalCanvas.width;
-                    exportCanvas.height = originalCanvas.height;
-                    const exportCtx = exportCanvas.getContext('2d');
+                    const domW = container.clientWidth || originalCanvas.width || 595;
+                    const domH = container.clientHeight || originalCanvas.height || 842;
+                    const pdfPage = existingPages[i] || pdfDoc.addPage([domW, domH]);
+                    const { width: pdfW, height: pdfH } = pdfPage.getSize();
+                    const sx = pdfW / domW;
+                    const sy = pdfH / domH;
 
-                    // 1. Desenha a base da página PDF renderizada com todas as edições de texto
-                    exportCtx.drawImage(originalCanvas, 0, 0);
-
-                    // 2. Desenha todas as anotações e formas geométricas (incluindo marca-texto com transparência real)
-                    if (drawCanvas) {
-                        exportCtx.drawImage(drawCanvas, 0, 0);
+                    // 1. Camada de desenho livre (somente se houver pixels desenhados)
+                    if (drawCanvas && drawCanvas.width > 0 && drawCanvas.height > 0) {
+                        const dCtx = drawCanvas.getContext('2d');
+                        const px = dCtx.getImageData(0, 0, drawCanvas.width, drawCanvas.height).data;
+                        let hasInk = false;
+                        for (let p = 3; p < px.length; p += 16) {
+                            if (px[p] > 0) { hasInk = true; break; }
+                        }
+                        if (hasInk) {
+                            const overlayPng = await pdfDoc.embedPng(drawCanvas.toDataURL('image/png'));
+                            pdfPage.drawImage(overlayPng, { x: 0, y: 0, width: pdfW, height: pdfH });
+                        }
                     }
 
-                    // 3. Garante o desenho de qualquer texto alterado nativo (edited)
-                    const editedItems = container.querySelectorAll('.pdf-text-item.permanently-edited, .pdf-text-item.editing');
-                    editedItems.forEach(item => {
-                        const left = parseFloat(item.style.left) || 0;
-                        const top = parseFloat(item.style.top) || 0;
-                        const fontSize = parseFloat(item.style.fontSize) || 12;
-                        const txt = item.textContent;
-
+                    // 2. Textos editados (retângulo opaco + texto vetorial)
+                    container.querySelectorAll('.pdf-text-item.permanently-edited, .pdf-text-item.editing').forEach(item => {
+                        const left = (parseFloat(item.style.left) || 0) * sx;
+                        const top = (parseFloat(item.style.top) || 0) * sy;
+                        const fontSize = Math.max(6, (parseFloat(item.style.fontSize) || 12) * sy);
+                        const txt = (item.textContent || '').trim();
                         if (txt) {
-                            exportCtx.font = `bold ${fontSize}px sans-serif`;
-                            const txtW = exportCtx.measureText(txt).width || 100;
-                            exportCtx.fillStyle = "#ffffff";
-                            exportCtx.fillRect(left - 6, top - 6, txtW + 80, fontSize + 12);
-                            exportCtx.fillStyle = "#000000";
-                            exportCtx.fillText(txt, left, top + fontSize - 2);
+                            const boxW = Math.max(60 * sx, txt.length * fontSize * 0.6);
+                            pdfPage.drawRectangle({
+                                x: left - 2,
+                                y: pdfH - top - fontSize - 2,
+                                width: boxW + 12,
+                                height: fontSize + 6,
+                                color: PDFLib.rgb(1, 1, 1)
+                            });
+                            pdfPage.drawText(txt, {
+                                x: left,
+                                y: pdfH - top - fontSize + 1,
+                                size: fontSize,
+                                font: fontBold,
+                                color: PDFLib.rgb(0, 0, 0)
+                            });
                         }
                     });
 
-                    // 4. Desenha trechos com marca-texto amarelo
-                    const highlightedItems = container.querySelectorAll('.pdf-text-item.highlighted');
-                    highlightedItems.forEach(item => {
-                        const left = parseFloat(item.style.left) || 0;
-                        const top = parseFloat(item.style.top) || 0;
-                        const fontSize = parseFloat(item.style.fontSize) || 12;
-                        
-                        exportCtx.font = `${fontSize}px sans-serif`;
-                        const txtWidth = exportCtx.measureText(item.textContent).width || 100;
-
-                        exportCtx.fillStyle = "rgba(250, 204, 21, 0.45)";
-                        exportCtx.fillRect(left - 2, top - 2, txtWidth + 6, fontSize + 4);
+                    // 3. Marca-texto amarelo
+                    container.querySelectorAll('.pdf-text-item.highlighted').forEach(item => {
+                        const left = (parseFloat(item.style.left) || 0) * sx;
+                        const top = (parseFloat(item.style.top) || 0) * sy;
+                        const fontSize = Math.max(6, (parseFloat(item.style.fontSize) || 12) * sy);
+                        const w = Math.max(40 * sx, (item.textContent || '').length * fontSize * 0.55);
+                        pdfPage.drawRectangle({
+                            x: left - 1,
+                            y: pdfH - top - fontSize - 1,
+                            width: w + 4,
+                            height: fontSize + 3,
+                            color: PDFLib.rgb(0.98, 0.8, 0.08),
+                            opacity: 0.4
+                        });
                     });
 
-                    // 5. Desenha caixas de texto adicionais livres (criadas via botão T+)
-                    const customTextNotes = container.querySelectorAll('.pdf-custom-text-box');
-                    customTextNotes.forEach(box => {
-                        const left = box.offsetLeft;
-                        const top = box.offsetTop;
+                    // 4. Caixas de texto livres (T+)
+                    container.querySelectorAll('.pdf-custom-text-box').forEach(box => {
+                        const left = (box.offsetLeft || 0) * sx;
+                        const top = (box.offsetTop || 0) * sy;
                         const txtSpan = box.querySelector('[contenteditable="true"]');
                         const txt = txtSpan ? txtSpan.innerText.trim() : '';
-
                         if (txt) {
-                            exportCtx.save();
-                            exportCtx.font = "bold 16px sans-serif";
-                            exportCtx.fillStyle = "#000000";
-                            exportCtx.fillText(txt, left + 6, top + 18);
-                            exportCtx.restore();
+                            pdfPage.drawText(txt, {
+                                x: left + 4 * sx,
+                                y: pdfH - top - 14 * sy,
+                                size: Math.max(8, 12 * sy),
+                                font: fontBold,
+                                color: PDFLib.rgb(0, 0, 0)
+                            });
                         }
                     });
 
-                    // 6. Desenha assinaturas digitais sobrepostas no container
-                    const sigOverlay = container.querySelector('#activeSignatureOverlay');
-                    if (sigOverlay) {
+                    // 5. Notas adesivas (Sticky Notes)
+                    container.querySelectorAll('.sticky-note, .pdf-sticky-note').forEach(note => {
+                        const left = (note.offsetLeft || 0) * sx;
+                        const top = (note.offsetTop || 0) * sy;
+                        const nw = Math.max(80 * sx, (note.offsetWidth || 140) * sx);
+                        const nh = Math.max(40 * sy, (note.offsetHeight || 80) * sy);
+                        const txtEl = note.querySelector('textarea, [contenteditable="true"]') || note;
+                        const txt = (txtEl.value !== undefined ? txtEl.value : txtEl.innerText || '').trim();
+                        pdfPage.drawRectangle({
+                            x: left,
+                            y: pdfH - top - nh,
+                            width: nw,
+                            height: nh,
+                            color: PDFLib.rgb(0.996, 0.94, 0.54),
+                            borderColor: PDFLib.rgb(0.91, 0.7, 0.03),
+                            borderWidth: 1
+                        });
+                        if (txt) {
+                            pdfPage.drawText(txt.slice(0, 120), {
+                                x: left + 6 * sx,
+                                y: pdfH - top - 14 * sy,
+                                size: Math.max(8, 9.5 * sy),
+                                font: fontReg,
+                                color: PDFLib.rgb(0.2, 0.2, 0.2)
+                            });
+                        }
+                    });
+
+                    // 6. Assinaturas visuais por imagem (múltiplas, em qualquer página)
+                    const sigBoxes = container.querySelectorAll('.signature-overlay-box, #activeSignatureOverlay');
+                    for (const sigOverlay of sigBoxes) {
                         const img = sigOverlay.querySelector('img');
                         if (img && img.src) {
-                            const left = sigOverlay.offsetLeft;
-                            const top = sigOverlay.offsetTop;
-                            const width = sigOverlay.offsetWidth;
-                            const height = sigOverlay.offsetHeight;
-
-                            exportCtx.drawImage(img, left, top, width, height);
+                            const left = (sigOverlay.offsetLeft || 0) * sx;
+                            const top = (sigOverlay.offsetTop || 0) * sy;
+                            const width = (sigOverlay.offsetWidth || 180) * sx;
+                            const height = (sigOverlay.offsetHeight || 75) * sy;
+                            try {
+                                const embedded = img.src.startsWith('data:image/jpeg') || img.src.startsWith('data:image/jpg')
+                                    ? await pdfDoc.embedJpg(img.src)
+                                    : await pdfDoc.embedPng(img.src);
+                                pdfPage.drawImage(embedded, {
+                                    x: left,
+                                    y: pdfH - top - height,
+                                    width,
+                                    height
+                                });
+                            } catch (_) {}
                         }
                     }
 
-                    // 7. Desenha carimbos visíveis
-                    const stamps = container.querySelectorAll('.stamp-text');
-                    stamps.forEach(stamp => {
+                    // 7. Carimbos visíveis
+                    container.querySelectorAll('.stamp-text').forEach(stamp => {
                         const parent = stamp.parentElement;
-                        const left = parent.offsetLeft;
-                        const top = parent.offsetTop;
-                        
-                        exportCtx.save();
-                        exportCtx.translate(left + 50, top + 20);
-                        exportCtx.rotate(-12 * Math.PI / 180);
-                        
-                        exportCtx.strokeStyle = "#16a34a";
-                        exportCtx.lineWidth = 3;
-                        exportCtx.strokeRect(-10, -25, 160, 45);
-                        
-                        exportCtx.font = "bold 20px sans-serif";
-                        exportCtx.fillStyle = "#16a34a";
-                        exportCtx.fillText(stamp.textContent, 0, 0);
-                        
-                        exportCtx.restore();
-                    });
-
-                    // Converte o canvas renderizado em PNG de alta definição
-                    const pageImageDataUrl = exportCanvas.toDataURL('image/png', 0.98);
-                    const pngImage = await newPdfDoc.embedPng(pageImageDataUrl);
-
-                    // Adiciona a página ao novo PDF com dimensões perfeitas
-                    const pdfPage = newPdfDoc.addPage([originalCanvas.width, originalCanvas.height]);
-                    pdfPage.drawImage(pngImage, {
-                        x: 0,
-                        y: 0,
-                        width: originalCanvas.width,
-                        height: originalCanvas.height
+                        const left = ((parent && parent.offsetLeft) || 0) * sx;
+                        const top = ((parent && parent.offsetTop) || 0) * sy;
+                        pdfPage.drawRectangle({
+                            x: left,
+                            y: pdfH - top - 34 * sy,
+                            width: 140 * sx,
+                            height: 36 * sy,
+                            borderColor: PDFLib.rgb(0.086, 0.639, 0.29),
+                            borderWidth: 2,
+                            rotate: PDFLib.degrees(12)
+                        });
+                        pdfPage.drawText((stamp.textContent || '').trim(), {
+                            x: left + 8 * sx,
+                            y: pdfH - top - 22 * sy,
+                            size: Math.max(10, 14 * sy),
+                            font: fontBold,
+                            color: PDFLib.rgb(0.086, 0.639, 0.29),
+                            rotate: PDFLib.degrees(12)
+                        });
                     });
                 }
 
-                const pdfBytes = await newPdfDoc.save();
+                const pdfBytes = await pdfDoc.save();
                 const blob = new Blob([pdfBytes], { type: 'application/pdf' });
                 const a = document.createElement('a');
                 a.href = URL.createObjectURL(blob);
                 a.download = 'freepdf_editado.pdf';
                 a.click();
 
-                showToast('💾 PDF Baixado com Sucesso! 100% das alterações e anotações foram salvas!');
+                showToast('💾 PDF gerado com texto original e anotações preservadas!');
             } catch (err) {
                 console.error('Erro ao baixar PDF:', err);
                 alert('Erro ao gerar o PDF editado.');
             }
         }
+
+        window.FreePdfHost = {
+            getBytes: () => currentPdfBytes,
+            getFileName: () => (uploadedFilesList[activeFileIndex] && uploadedFilesList[activeFileIndex].name) || 'documento.pdf',
+            setBytesAndReload: async (bytes, name = 'documento_editado.pdf') => {
+                const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+                uploadedFilesList.push({
+                    name,
+                    date: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
+                    bytes: u8
+                });
+                activeFileIndex = uploadedFilesList.length - 1;
+                renderFilesSidebarList();
+                await switchActiveDocument(activeFileIndex);
+            }
+        };
+
+        document.addEventListener('DOMContentLoaded', () => {
+            if (window.PdfToolkit) PdfToolkit.init(window.FreePdfHost);
+            if (window.OfficeCloud && typeof OfficeCloud.autoLoadFromUrl === 'function') {
+                OfficeCloud.autoLoadFromUrl('freepdf', async (doc) => {
+                    if (doc && doc.data && doc.data.pdfBase64) {
+                        const bin = atob(doc.data.pdfBase64);
+                        const u8 = new Uint8Array(bin.length);
+                        for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+                        await window.FreePdfHost.setBytesAndReload(u8, doc.data.name || doc.title || 'nuvem.pdf');
+                    }
+                });
+            }
+        });
     </script>
 
     <script>
